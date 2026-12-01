@@ -1959,14 +1959,24 @@
             <span id="avImpSeta">▾</span>
         </button>
         <div class="vinho-faixas-painel" id="avImpPainel">
-            <div class="av-imp-nota">Exporte do sistema em PDF e solte os dois aqui. Eu confiro os totais
-            antes de gravar — se não bater com o relatório, não entra nada.</div>
+            <div class="av-imp-nota">Exporte do sistema em PDF e solte os arquivos aqui. Nas compras e nas vendas eu
+            confiro os totais antes de gravar — se não bater com o relatório, não entra nada. No inventário eu mostro
+            o que entendi e peço sua confirmação.</div>
 
             <label class="ficha-label" style="margin-top:12px;">1 · Compras (entrada de notas por produto)</label>
             <input type="file" id="avArqCompras" accept="application/pdf,.pdf" class="av-arq" onchange="avArquivoEscolhido()">
 
             <label class="ficha-label">2 · Vendas (venda de produtos por grupo)</label>
             <input type="file" id="avArqVendas" accept="application/pdf,.pdf" class="av-arq" onchange="avArquivoEscolhido()">
+
+            <label class="ficha-label">3 · Inventário (contagem do estoque) — opcional</label>
+            <input type="file" id="avArqInv" accept="application/pdf,.pdf" class="av-arq" onchange="avArquivoEscolhido()">
+            <div id="avInvMesBox" style="display:none; margin-top:8px;">
+                <label class="ficha-label">Esta contagem é o estoque do FIM de qual mês?</label>
+                <select id="avInvMes" class="ficha-input"></select>
+                <div class="av-imp-nota" style="margin-top:6px;">A contagem do fim de um mês é o estoque inicial do mês seguinte.
+                Para apontar a diferença de um mês eu preciso das duas contagens: a do mês anterior e a dele.</div>
+            </div>
 
             <button type="button" id="avBtnImportar" class="btn-confirm" style="width:100%; margin-top:14px;"
                 onclick="avImportarRelatorios()" disabled>Conferir e carregar</button>
@@ -6552,7 +6562,7 @@ function restaurarFaixasMargemVinhoPadrao() {
 // VINHOS — análise de custo x venda (cruza as compras e as vendas do mês)
 // ============================================================
 
-var avCompras = [], avVendas = [], avCarregado = false;
+var avCompras = [], avVendas = [], avInventario = [], avCarregado = false;
 
 // Vinhos vendidos em taça: código da taça -> código da garrafa + quantas doses a garrafa rende.
 // Vinho de mesa e espumante: taça de 150ml (5 por garrafa). Vinho do Porto: dose de 85ml (8,8 por garrafa).
@@ -6929,7 +6939,7 @@ function abrirAnaliseVinhos() {
 
     if (avCarregado) { avMontarSeletorMeses(); renderizarAnaliseVinhos(); return; }
 
-    var faltam = 3;
+    var faltam = 4;
     function pronto() {
         faltam--;
         if (faltam > 0) return;
@@ -6937,6 +6947,10 @@ function abrirAnaliseVinhos() {
         avMontarSeletorMeses();
         renderizarAnaliseVinhos();
     }
+    supabaseGet('vinhos_inventario', 'select=*', function(err, dados) {
+        avInventario = (!err && dados) ? dados : [];
+        pronto();
+    });
     supabaseGet('vinhos_ajustes', 'select=*', function(err, dados) {
         avAjustes = (!err && dados) ? dados : [];
         pronto();
@@ -6957,6 +6971,7 @@ function avMontarSeletorMeses() {
     var meses = {};
     avCompras.forEach(function(c) { if (c.competencia) meses[c.competencia] = 1; });
     avVendas.forEach(function(v) { if (v.competencia) meses[v.competencia] = 1; });
+    avInventario.forEach(function(x) { if (x.competencia) meses[x.competencia] = 1; });
     var lista = Object.keys(meses).sort().reverse();
     if (!lista.length) { sel.innerHTML = '<option value="">—</option>'; return; }
     var NOMES = ['', 'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
@@ -7119,8 +7134,32 @@ function avAlternarImportar() {
 function avArquivoEscolhido() {
     var c = document.getElementById('avArqCompras').files.length;
     var v = document.getElementById('avArqVendas').files.length;
-    document.getElementById('avBtnImportar').disabled = !(c || v);
+    var inv = document.getElementById('avArqInv');
+    var i = inv ? inv.files.length : 0;
+    document.getElementById('avBtnImportar').disabled = !(c || v || i);
+    var box = document.getElementById('avInvMesBox');
+    if (box) {
+        box.style.display = i ? 'block' : 'none';
+        if (i) { avMontarSeletorInvMes(); }
+    }
     avStatus('', '');
+}
+
+// Lista de meses para dizer a que mês a contagem pertence (24 meses para trás).
+function avMontarSeletorInvMes() {
+    var sel = document.getElementById('avInvMes');
+    if (!sel || sel.options.length) { return; }
+    var NOMES = ['', 'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+                 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+    var hoje = new Date(), html = '';
+    for (var k = 0; k < 24; k++) {
+        var d = new Date(hoje.getFullYear(), hoje.getMonth() - k, 1);
+        var comp = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
+        html += '<option value="' + comp + '">' + NOMES[d.getMonth() + 1] + ' de ' + d.getFullYear() + '</option>';
+    }
+    sel.innerHTML = html;
+    // o normal é contar o estoque do mês que acabou de fechar
+    if (sel.options.length > 1) { sel.selectedIndex = 1; }
 }
 
 function avStatus(texto, classe) {
@@ -7286,6 +7325,85 @@ function avLerVendas(linhas) {
     return { itens: itens, totais: totais };
 }
 
+// --- relatório de INVENTÁRIO: contagem do estoque ---
+// O layout deste relatório ainda não foi visto, então a leitura é tolerante: vale qualquer
+// linha que comece por código + nome + números. Antes de gravar, o app mostra o que entendeu
+// e pede confirmação — é mais honesto do que fingir que conhece o formato.
+var AV_GRUPOS_VINHO = ['ESPUMANTES E CHAMPAG', 'ESPUMANTE', 'TACAS', 'TAÇAS', 'VINHO BRANCO',
+    'VINHO SOBREMESA', 'VINHO TINTO', 'VINHO ROSE', 'VINHO ROSÉ', 'VINHOS', 'VINHO DO PORTO', 'PORTO'];
+
+function avNumerosDaLinha(trecho) {
+    var brutos = String(trecho || '').match(/-?\d[\d.]*(?:,\d+)?/g) || [];
+    var saida = [];
+    brutos.forEach(function(b) {
+        var n = avNum(b);
+        if (n !== null) { saida.push(n); }
+    });
+    return saida;
+}
+
+// Descobre qual número é a quantidade: se existir um trio em que a x b = c, a é a quantidade
+// e c o valor total. Sem o trio, o primeiro número da linha é a quantidade.
+function avQtdeDaLinha(nums) {
+    var melhor = null;
+    for (var i = 0; i < nums.length; i++) {
+        for (var j = 0; j < nums.length; j++) {
+            if (i === j) { continue; }
+            for (var k = 0; k < nums.length; k++) {
+                if (k === i || k === j) { continue; }
+                var esperado = nums[i] * nums[j];
+                if (!(esperado > 0) || !(nums[k] > 0)) { continue; }
+                var folga = Math.max(0.05, Math.abs(nums[k]) * 0.012);
+                if (Math.abs(esperado - nums[k]) > folga) { continue; }
+                // dos dois fatores, a quantidade é a que parece contagem (inteira ou meia)
+                var a = nums[i], b = nums[j];
+                var aInt = Math.abs(a * 2 - Math.round(a * 2)) < 0.001;
+                var bInt = Math.abs(b * 2 - Math.round(b * 2)) < 0.001;
+                var qtde = (aInt && !bInt) ? a : ((bInt && !aInt) ? b : Math.min(a, b));
+                var custo = (qtde === a) ? b : a;
+                var cand = { qtde: qtde, custo: custo, total: nums[k] };
+                if (!melhor || cand.total > melhor.total) { melhor = cand; }
+            }
+        }
+    }
+    if (melhor) { return melhor; }
+    return { qtde: nums[0], custo: null, total: null };
+}
+
+function avLerInventario(linhas) {
+    var reLinha = /^\s*(\d{3,6})\s+(\S.*?)\s\s+(.+)$/;
+    var itens = [], grupo = null, data = null;
+
+    linhas.forEach(function(ln) {
+        if (!ln.trim()) { return; }
+        var corpo = ln.trim();
+
+        if (!data) {
+            var md = corpo.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+            if (md) { data = md[3] + '-' + md[2] + '-' + md[1]; }
+        }
+        for (var i = 0; i < AV_GRUPOS_VINHO.length; i++) {
+            if (corpo.indexOf(AV_GRUPOS_VINHO[i]) === 0) { grupo = AV_GRUPOS_VINHO[i]; return; }
+        }
+        if (/^(TOTAL|Total|Pagina|Página|Loja|Ordem|De:|Até:|Versão)/.test(corpo)) { return; }
+
+        var m = ln.match(reLinha);
+        if (!m) { return; }
+        var nums = avNumerosDaLinha(m[3]);
+        if (!nums.length) { return; }
+        var un = /\b(LT|UN|CX|KG|GF|DZ|PC)\b/.exec(m[3]);
+        var d = avQtdeDaLinha(nums);
+        if (d.qtde === null || isNaN(d.qtde)) { return; }
+        itens.push({
+            grupo: grupo, codigo: m[1], produto: m[2].trim(),
+            qtde: d.qtde, unidade: un ? un[1] : 'UN',
+            custo: d.custo, total: d.total, data: data
+        });
+    });
+
+    return { itens: itens, data: data };
+}
+
 // O banco ainda tem uma trava antiga que recusa duas linhas idênticas no mesmo relatório
 // (mesma nota, produto, data, preço e quantidade). É raro, mas se acontecer é melhor avisar
 // de forma clara aqui do que deixar o banco devolver um erro técnico.
@@ -7333,7 +7451,8 @@ function avGravarLote(tabela, registros) {
 // estava gravado continua intacto. E corrigir uma nota no sistema e reexportar o PDF corrige
 // o app junto, em vez de deixar a linha velha e a nova convivendo.
 function avSubstituirMes(tabela, competencia, registros) {
-    var rpc = (tabela === 'vinhos_compras') ? 'importar_vinhos_compras' : 'importar_vinhos_vendas';
+    var rpc = (tabela === 'vinhos_compras') ? 'importar_vinhos_compras'
+            : ((tabela === 'vinhos_inventario') ? 'importar_vinhos_inventario' : 'importar_vinhos_vendas');
     return fetch(SUPABASE_URL + '/rest/v1/rpc/' + rpc, {
         method: 'POST',
         headers: supabaseHeaders(),
@@ -7360,7 +7479,9 @@ function avJaTemMes(competencia) {
 function avImportarRelatorios() {
     var arqC = document.getElementById('avArqCompras').files[0];
     var arqV = document.getElementById('avArqVendas').files[0];
-    if (!arqC && !arqV) return;
+    var elInv = document.getElementById('avArqInv');
+    var arqI = elInv ? elInv.files[0] : null;
+    if (!arqC && !arqV && !arqI) return;
     document.getElementById('avBtnImportar').disabled = true;
     avStatus('Preparando o leitor de PDF...', 'andamento');
 
@@ -7427,15 +7548,59 @@ function avImportarRelatorios() {
         });
     }
 
+    function etapaInventario() {
+        if (!arqI) return Promise.resolve();
+        return avLinhasDoPdf(arqI).then(function(linhas) {
+            var r = avLerInventario(linhas);
+            if (!r.itens.length) {
+                throw new Error('Não consegui achar linhas de contagem neste PDF. Me mande o arquivo que eu ajusto a leitura para o seu relatório.');
+            }
+            var comp = document.getElementById('avInvMes').value;
+            if (!comp) throw new Error('Escolha de que mês é esta contagem.');
+
+            var gf = 0, valor = 0;
+            r.itens.forEach(function(x) { gf += Number(x.qtde) || 0; valor += Number(x.total) || 0; });
+            var amostra = r.itens.slice(0, 6).map(function(x) {
+                return '• ' + x.codigo + ' ' + x.produto + ' = ' + x.qtde + ' ' + x.unidade +
+                    (x.total ? ' (' + avMoeda(x.total) + ')' : '');
+            }).join('\n');
+
+            // o layout deste relatório é novo para o app: antes de gravar, mostra o que entendeu
+            var ok = confirm('Li ' + r.itens.length + ' produtos na contagem de ' + comp + ':\n' +
+                'total ' + (Math.round(gf * 100) / 100) + ' unidades' + (valor ? ' / ' + avMoeda(valor) : '') + '\n\n' +
+                'Primeiras linhas como eu entendi:\n' + amostra + '\n\n' +
+                'Confere com o relatório? Se algum número estiver trocado, cancele e me avise.');
+            if (!ok) throw new Error('Cancelado por você. Nada foi alterado.');
+
+            var jaTem = 0;
+            avInventario.forEach(function(x) { if (x.competencia === comp) jaTem++; });
+            if (jaTem && !confirm('O mês ' + comp + ' já tem contagem gravada (' + jaTem + ' produtos).\n\nVou substituir pela deste PDF. Pode seguir?')) {
+                throw new Error('Cancelado por você. Nada foi alterado.');
+            }
+
+            resumo.push('Inventário de ' + comp + ': ' + r.itens.length + ' produtos, ' +
+                (Math.round(gf * 100) / 100) + ' unidades contadas');
+            avStatus('Gravando a contagem...', 'andamento');
+            return avSubstituirMes('vinhos_inventario', comp, r.itens.map(function(x) {
+                return { competencia: comp, grupo: x.grupo, codigo_produto: x.codigo, produto: x.produto,
+                    qtde: x.qtde, unidade: x.unidade, custo_unitario: x.custo, total: x.total,
+                    data_contagem: x.data || null };
+            }));
+        });
+    }
+
     avCarregarPdfJs().then(function() {
         avStatus('Lendo os PDFs...', 'andamento');
         return etapaCompras();
-    }).then(etapaVendas).then(function() {
+    }).then(etapaVendas).then(etapaInventario).then(function() {
         avStatus(resumo.join('\n') + '\n\nCarregado. Atualizando a análise...', 'ok');
         avCarregado = false;
         document.getElementById('avArqCompras').value = '';
         document.getElementById('avArqVendas').value = '';
-        var faltam = 2;
+        if (elInv) { elInv.value = ''; }
+        var boxInv = document.getElementById('avInvMesBox');
+        if (boxInv) { boxInv.style.display = 'none'; }
+        var faltam = 3;
         function pronto() {
             faltam--;
             if (faltam > 0) return;
@@ -7448,6 +7613,7 @@ function avImportarRelatorios() {
         }
         supabaseGet('vinhos_compras', 'select=*', function(err, d) { avCompras = (!err && d) ? d : avCompras; pronto(); });
         supabaseGet('vinhos_vendas', 'select=*', function(err, d) { avVendas = (!err && d) ? d : avVendas; pronto(); });
+        supabaseGet('vinhos_inventario', 'select=*', function(err, d) { avInventario = (!err && d) ? d : avInventario; pronto(); });
     }).catch(function(erro) {
         avStatus('Nada foi gravado.\n\n' + (erro && erro.message ? erro.message : erro), 'erro');
         document.getElementById('avBtnImportar').disabled = false;
@@ -7722,6 +7888,264 @@ function avCompartilharPdf() {
     p.doc.save(p.nome);
 }
 
+
+// ============================================================
+// VINHOS — conferência do estoque (inventário)
+// inicial + compras − vendas = teórico;  contado − teórico = diferença
+// ============================================================
+
+function avMesAnterior(comp) {
+    var p = String(comp || '').split('-');
+    var ano = Number(p[0]), mes = Number(p[1]);
+    if (!ano || !mes) { return ''; }
+    var d = new Date(ano, mes - 2, 1);
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
+}
+
+function avQtd(v) {
+    var n = Number(v) || 0;
+    var r = Math.round(n * 10) / 10;
+    return (Math.abs(r - Math.round(r)) < 0.05) ? String(Math.round(r)) : r.toFixed(1).replace('.', ',');
+}
+
+// Códigos que são vinho: tudo que já apareceu em compra, venda ou no mapa das taças.
+function avCodigosDeVinho() {
+    var set = {};
+    avCompras.forEach(function(c) { if (c.codigo_produto) set[String(c.codigo_produto)] = 1; });
+    avVendas.forEach(function(v) { if (v.codigo_produto) set[String(v.codigo_produto)] = 1; });
+    for (var cod in AV_TACAS) {
+        if (!Object.prototype.hasOwnProperty.call(AV_TACAS, cod)) { continue; }
+        set[cod] = 1; set[AV_TACAS[cod].gf] = 1;
+    }
+    return set;
+}
+
+function avEhGrupoVinho(grupo) {
+    var g = String(grupo || '').toUpperCase();
+    if (!g) { return false; }
+    for (var i = 0; i < AV_GRUPOS_VINHO.length; i++) {
+        if (g.indexOf(AV_GRUPOS_VINHO[i]) === 0) { return true; }
+    }
+    return false;
+}
+
+// Contagem de um mês: mapa código -> { qtde, produto, custo }. Garrafa de 750ml é a unidade.
+function avContagem(comp) {
+    var mapa = {};
+    if (!comp) { return mapa; }
+    var vinhos = avCodigosDeVinho();
+    for (var i = 0; i < avInventario.length; i++) {
+        var x = avInventario[i];
+        if (x.competencia !== comp) { continue; }
+        var cod = String(x.codigo_produto || '');
+        if (!cod) { continue; }
+        if (!vinhos[cod] && !avEhGrupoVinho(x.grupo)) { continue; }
+        var ehLitro = (String(x.unidade || '').toUpperCase() === 'LT');
+        var gf = (Number(x.qtde) || 0) * (ehLitro ? (1 / 0.75) : 1);
+        if (!mapa[cod]) { mapa[cod] = { qtde: 0, produto: x.produto, custo: avNumOuNulo(x.custo_unitario) }; }
+        mapa[cod].qtde += gf;
+    }
+    return mapa;
+}
+
+// Saída do estoque no mês, em garrafas: as vendidas em garrafa mais as taças viradas em dose.
+function avSaidasEmGarrafas(comp) {
+    var mapa = {}, tacasSemMapa = [];
+    for (var i = 0; i < avVendas.length; i++) {
+        var v = avVendas[i];
+        if (v.competencia !== comp) { continue; }
+        var cod = String(v.codigo_produto || '');
+        if (AV_SEM_CUSTO[cod]) { continue; }
+
+        var aj = avAjuste(comp, cod);
+        if (aj && aj.ignorar) { continue; }
+        var qtde = (aj && avNumOuNulo(aj.qtde_nova) !== null) ? avNumOuNulo(aj.qtde_nova) : (Number(v.qtde) || 0);
+
+        if (String(v.grupo || '').indexOf('TA') === 0 && String(v.grupo || '').length <= 6) {
+            var t = AV_TACAS[cod];
+            if (!t) {
+                if (tacasSemMapa.indexOf(v.produto) === -1) { tacasSemMapa.push(v.produto); }
+                continue;
+            }
+            var alvo = String(t.gf);
+            if (!mapa[alvo]) { mapa[alvo] = { gf: 0, produto: null, tacas: 0 }; }
+            mapa[alvo].gf += qtde / t.doses;
+            mapa[alvo].tacas += qtde;
+            continue;
+        }
+        if (!mapa[cod]) { mapa[cod] = { gf: 0, produto: v.produto, tacas: 0 }; }
+        mapa[cod].gf += qtde;
+        if (!mapa[cod].produto) { mapa[cod].produto = v.produto; }
+    }
+    return { mapa: mapa, tacasSemMapa: tacasSemMapa };
+}
+
+// Último custo conhecido do código, para dar valor em reais à diferença
+function avCustoConhecido(cod) {
+    var melhor = null, mesMelhor = '';
+    for (var i = 0; i < avCompras.length; i++) {
+        var c = avCompras[i];
+        if (String(c.codigo_produto) !== String(cod)) { continue; }
+        var ehLitro = (c.unidade === 'LT');
+        var cu = (Number(c.custo_unitario) || 0) * (ehLitro ? 0.75 : 1);
+        if (!(cu > 0)) { continue; }
+        if (!melhor || String(c.competencia) >= mesMelhor) { melhor = cu; mesMelhor = String(c.competencia); }
+    }
+    return melhor;
+}
+
+function avConferencia(mes) {
+    var mesAnterior = avMesAnterior(mes);
+    var ini = avContagem(mesAnterior);
+    var fim = avContagem(mes);
+    var temFim = Object.keys(fim).length > 0;
+    var temIni = Object.keys(ini).length > 0;
+    if (!temFim) { return { temFim: false, temIni: temIni, mesAnterior: mesAnterior }; }
+
+    var custos = avCustoPorGarrafa(mes);
+    var saidas = avSaidasEmGarrafas(mes);
+
+    var codigos = {};
+    for (var k1 in ini) { codigos[k1] = 1; }
+    for (var k2 in fim) { codigos[k2] = 1; }
+    for (var k3 in custos) { codigos[k3] = 1; }
+    for (var k4 in saidas.mapa) { codigos[k4] = 1; }
+
+    var itens = [], faltaValor = 0, sobraValor = 0, semInicial = 0;
+    for (var cod in codigos) {
+        if (!Object.prototype.hasOwnProperty.call(codigos, cod)) { continue; }
+        var cI = ini[cod], cF = fim[cod], cp = custos[cod], sa = saidas.mapa[cod];
+        var nome = (cF && cF.produto) || (cp && cp.produto) || (sa && sa.produto) || (cI && cI.produto) || ('código ' + cod);
+
+        var inicial = cI ? cI.qtde : 0;
+        var compras = cp ? cp.gf : 0;
+        var vendas = sa ? sa.gf : 0;
+        var contado = cF ? cF.qtde : 0;
+        var contou = !!cF;
+        var temInicialItem = !!cI;
+
+        // sem contagem anterior não existe diferença: o item entra na lista de pendências
+        if (!temInicialItem && (compras > 0 || vendas > 0 || contado > 0)) { semInicial++; }
+
+        var teorico = inicial + compras - vendas;
+        var dif = contado - teorico;
+        var custoRef = (cp && cp.medio) || (cF && cF.custo) || (cI && cI.custo) || avCustoConhecido(cod) || 0;
+        var valor = dif * custoRef;
+
+        var situacao = 'ok';
+        if (!temInicialItem) { situacao = 'pendente'; }
+        else if (dif <= -0.4) { situacao = 'falta'; }
+        else if (dif >= 0.4) { situacao = 'sobra'; }
+
+        if (situacao === 'falta') { faltaValor += Math.abs(valor); }
+        if (situacao === 'sobra') { sobraValor += valor; }
+
+        itens.push({
+            codigo: cod, produto: nome, inicial: inicial, compras: compras, vendas: vendas,
+            tacas: sa ? sa.tacas : 0, teorico: teorico, contado: contado, contou: contou,
+            dif: dif, valor: valor, custoRef: custoRef, situacao: situacao,
+            temInicial: temInicialItem
+        });
+    }
+
+    return { temFim: true, temIni: temIni, mesAnterior: mesAnterior, itens: itens,
+             faltaValor: faltaValor, sobraValor: sobraValor, semInicial: semInicial,
+             tacasSemMapa: saidas.tacasSemMapa };
+}
+
+function avItemConferencia(it) {
+    var cor = it.situacao === 'falta' ? 'abaixo' : (it.situacao === 'sobra' ? 'acima' : (it.situacao === 'pendente' ? 'just' : 'ok'));
+    var rotulo = it.situacao === 'falta' ? ('falta ' + avQtd(Math.abs(it.dif)))
+               : (it.situacao === 'sobra' ? ('sobra ' + avQtd(it.dif))
+               : (it.situacao === 'pendente' ? 'sem contagem anterior' : 'bateu'));
+    var valor = (it.situacao === 'falta' || it.situacao === 'sobra')
+        ? '<span style="color:' + (it.situacao === 'falta' ? '#FF8A98' : '#3FC98A') + ';">' +
+          (it.situacao === 'falta' ? 'perda de ' : 'a mais ') + '<b style="color:inherit;">' +
+          avMoeda(Math.abs(it.valor)) + '</b></span>'
+        : '';
+    return '<div class="av-item ' + cor + '">' +
+        '<div class="av-item-topo"><span class="av-nome">' + escHtmlSeguro(it.produto) + '</span>' +
+        '<span class="av-tag ' + (it.situacao === 'falta' ? 'abaixo' : (it.situacao === 'sobra' ? 'acima' : 'ok')) + '">' + rotulo + '</span></div>' +
+        '<div class="av-linha"><span>inicial <b>' + avQtd(it.inicial) + '</b></span>' +
+        '<span>+ compras <b>' + avQtd(it.compras) + '</b></span>' +
+        '<span>− vendas <b>' + avQtd(it.vendas) + '</b></span>' +
+        '<span>= teórico <b>' + avQtd(it.teorico) + '</b></span>' +
+        '<span>contado <b>' + (it.contou ? avQtd(it.contado) : '—') + '</b></span>' +
+        (valor ? valor : '') +
+        '</div>' +
+        (it.tacas ? '<div class="av-linha" style="color:var(--text-dim);">inclui ' + avQtd(it.tacas) + ' taças viradas em garrafa</div>' : '') +
+        '</div>';
+}
+
+function avBlocoConferencia(mes) {
+    var c = avConferencia(mes);
+    if (!c.temFim) {
+        return '<div class="av-sec">Conferência do estoque</div>' +
+            '<div class="av-sec-nota">Ainda não há contagem de inventário carregada para este mês. ' +
+            'Suba o PDF da contagem em <b>📥 Carregar relatórios do mês</b> — e também a de ' +
+            avNomeMes(c.mesAnterior) + ', que é o estoque inicial.</div>';
+    }
+
+    var falta = c.itens.filter(function(i) { return i.situacao === 'falta'; })
+        .sort(function(a, b) { return Math.abs(b.valor) - Math.abs(a.valor); });
+    var sobra = c.itens.filter(function(i) { return i.situacao === 'sobra'; })
+        .sort(function(a, b) { return b.valor - a.valor; });
+    var bateu = c.itens.filter(function(i) { return i.situacao === 'ok'; });
+    var pendentes = c.itens.filter(function(i) { return i.situacao === 'pendente'; });
+
+    var html = '<div class="av-sec">Conferência do estoque</div>' +
+        '<div class="av-sec-nota">Estoque inicial (contagem de ' + avNomeMes(c.mesAnterior) +
+        ') + compras − vendas = o que deveria ter. Contra o que você contou. ' +
+        'Taças entram convertidas em garrafa pela dose.</div>';
+
+    html += '<div class="av-tiles">' +
+        '<div class="av-tile"><div class="rot">Falta</div><div class="val" style="font-size:16px; color:#FF8A98;">' +
+            avMoeda(c.faltaValor) + '</div><div class="det">' + falta.length + ' rótulos</div></div>' +
+        '<div class="av-tile"><div class="rot">Sobra</div><div class="val" style="font-size:16px; color:#3FC98A;">' +
+            avMoeda(c.sobraValor) + '</div><div class="det">' + sobra.length + ' rótulos</div></div>' +
+        '<div class="av-tile"><div class="rot">Bateu</div><div class="val">' + bateu.length + '</div>' +
+            '<div class="det">sem diferença</div></div>' +
+        '<div class="av-tile"><div class="rot">Resultado</div><div class="val" style="font-size:16px;">' +
+            avMoeda(c.sobraValor - c.faltaValor) + '</div><div class="det">sobra − falta</div></div>' +
+        '</div>';
+
+    if (!c.temIni) {
+        html += '<div class="av-sec-nota" style="color:#E8BC72;">⚠️ A contagem de ' + avNomeMes(c.mesAnterior) +
+            ' não está carregada, então o estoque inicial está sendo contado como zero e a diferença não vale. ' +
+            'Suba a contagem desse mês para fechar a conta.</div>';
+    } else if (c.semInicial) {
+        html += '<div class="av-sec-nota" style="color:#E8BC72;">' + c.semInicial +
+            ' rótulo(s) não apareceram na contagem de ' + avNomeMes(c.mesAnterior) +
+            ' — para esses eu não aponto diferença, ficam no fim da lista.</div>';
+    }
+    if (c.tacasSemMapa && c.tacasSemMapa.length) {
+        html += '<div class="av-sec-nota" style="color:#E8BC72;">Taças que eu não sei de qual garrafa saem: ' +
+            escHtmlSeguro(c.tacasSemMapa.slice(0, 4).join(', ')) +
+            (c.tacasSemMapa.length > 4 ? ' e mais ' + (c.tacasSemMapa.length - 4) : '') +
+            '. Elas não baixaram estoque — me avise que eu acrescento no mapa das doses.</div>';
+    }
+
+    if (falta.length) {
+        html += '<div class="av-sec">Falta no estoque</div>' +
+            '<div class="av-sec-nota">Contou menos do que deveria ter. Pode ser quebra, consumo não lançado, erro de contagem ou saída sem registro.</div>' +
+            falta.map(avItemConferencia).join('');
+    }
+    if (sobra.length) {
+        html += '<div class="av-sec">Sobra no estoque</div>' +
+            '<div class="av-sec-nota">Contou mais do que deveria. Em geral é venda lançada em outro código, devolução ou nota de entrada que não veio no relatório.</div>' +
+            sobra.map(avItemConferencia).join('');
+    }
+    if (bateu.length) {
+        html += '<div class="av-sec">Bateu</div>' + bateu.map(avItemConferencia).join('');
+    }
+    if (pendentes.length) {
+        html += '<div class="av-sec">Sem contagem anterior</div>' +
+            '<div class="av-sec-nota">Não estavam na contagem de ' + avNomeMes(c.mesAnterior) + '. Entram na conferência no mês que vem.</div>' +
+            pendentes.map(avItemConferencia).join('');
+    }
+    return html;
+}
+
 function renderizarAnaliseVinhos() {
     var el = document.getElementById('avConteudo');
     if (!el) return;
@@ -7735,7 +8159,9 @@ function renderizarAnaliseVinhos() {
 
     var r = avCalcular(mes);
     if (!r.garrafas.length && !r.tacas.length) {
-        el.innerHTML = '<div class="av-vazio">Esse mês não tem compras e vendas que se cruzem.</div>';
+        var temContagem = avInventario.some(function(x) { return x.competencia === mes; });
+        el.innerHTML = '<div class="av-vazio">Esse mês não tem compras e vendas que se cruzem.</div>' +
+            (temContagem ? avBlocoConferencia(mes) : '');
         avMostrarAcoesPdf(false);
         return;
     }
@@ -7773,6 +8199,8 @@ function renderizarAnaliseVinhos() {
         (justificados.length ? ' <b>' + justificados.length + '</b> já justificado(s), fora da conta.' : '') +
         (r.ignorados.length ? ' <b>' + r.ignorados.length + '</b> ignorado(s) no mês.' : '') +
         '</div>';
+
+    html += avBlocoConferencia(mes);
 
     if (abaixo.length) {
         html += '<div class="av-sec">Abaixo da tabela — rever preço</div>' +
