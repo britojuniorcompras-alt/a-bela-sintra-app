@@ -19582,11 +19582,17 @@ function buffetCarregar(forcarAtualizacao) {
     buffetRelogio = setTimeout(function() {
         if (!buffetPronto) { buffetMostrarAviso('erro'); }
     }, 15000);
-    // Só força baixar tudo de novo quando a pessoa pede (botão ⟳). Na abertura comum
-    // deixa o navegador aproveitar o que já tem — é mais rápido e falha muito menos.
-    var url = forcarAtualizacao
-        ? BUFFET_URL + (BUFFET_URL.indexOf('?') < 0 ? '?' : '&') + 't=' + Date.now()
-        : BUFFET_URL;
+    // No botão ⟳ baixa tudo de novo na hora. Na abertura comum o endereço leva a hora
+    // atual: dentro da mesma hora o navegador aproveita o que já tem (abre rápido), e
+    // na hora seguinte ele busca de novo sozinho — assim uma versão nova nunca fica
+    // presa no cache sem a pessoa saber que precisa apertar o ⟳.
+    var agora = new Date();
+    var selo = '' + agora.getFullYear() +
+        ('0' + (agora.getMonth() + 1)).slice(-2) +
+        ('0' + agora.getDate()).slice(-2) +
+        ('0' + agora.getHours()).slice(-2);
+    var url = BUFFET_URL + (BUFFET_URL.indexOf('?') < 0 ? '?' : '&') + 't=' +
+        (forcarAtualizacao ? Date.now() : selo);
     fr.setAttribute('src', url);
 }
 
