@@ -1894,7 +1894,7 @@
 
 <div id="nfbloco-screen" class="screen">
     <div class="screen-header">
-        <button class="back-btn" onclick="trocarTela('controle-screen')">←</button>
+        <button class="back-btn" onclick="nfVoltarDoDetalhe()">←</button>
         <h2 id="nfBlocoTitulo">Entradas do grupo</h2>
     </div>
     <div id="nfBlocoCorpo" style="padding: 14px 20px 40px;"></div>
@@ -15976,15 +15976,27 @@ function nfRenderizarControle() {
 // Abre ao tocar no card do bloco. Mostra o grupo por protocolo: que dia foi
 // protocolado, quais notas entraram naquele protocolo, emissão, vencimento e valor.
 function nfAbrirBloco(blocoId) {
-    nfBlocoAberto = blocoId;
+    var b = null;
+    for (var i = 0; i < NF_BLOCOS.length; i++) { if (NF_BLOCOS[i].id === blocoId) { b = NF_BLOCOS[i]; } }
+    if (!b) { return; }
+    nfDetalhe = { tipo: 'bloco', id: blocoId, nome: b.nome, icone: b.icone, soma: b.soma, volta: 'controle-screen' };
     nfRenderizarBloco();
     trocarTela('nfbloco-screen');
 }
-var nfBlocoAberto = null;
+// mesma tela, abrindo por setor (é assim que o Compra x Venda agrupa)
+function nfAbrirSetor(setorId) {
+    var a = nfInfoSetor(setorId);
+    nfDetalhe = { tipo: 'setor', id: a.id, nome: a.nome, icone: a.icone, soma: true, volta: 'confronto-screen' };
+    nfRenderizarBloco();
+    trocarTela('nfbloco-screen');
+}
+function nfVoltarDoDetalhe() {
+    trocarTela((nfDetalhe && nfDetalhe.volta) || 'controle-screen');
+}
+var nfDetalhe = null;
 
 function nfRenderizarBloco() {
-    var b = null;
-    for (var i = 0; i < NF_BLOCOS.length; i++) { if (NF_BLOCOS[i].id === nfBlocoAberto) { b = NF_BLOCOS[i]; } }
+    var b = nfDetalhe;
     var corpo = document.getElementById('nfBlocoCorpo');
     if (!b || !corpo) { return; }
     document.getElementById('nfBlocoTitulo').innerText = b.icone + ' ' + b.nome;
@@ -15993,13 +16005,15 @@ function nfRenderizarBloco() {
     var temControleAntigo = lancamentosCache.some(function(l) { return l.mes === nfMesControle && l.tipo === 'bloco'; });
     var notas = dados.notas.filter(function(n) {
         if (temControleAntigo && n.origem === 'planilha') { return false; }
-        return nfBlocoDaNota(n) === b.id;
+        return b.tipo === 'setor' ? (nfInfoSetor(n.setor).id === b.id) : (nfBlocoDaNota(n) === b.id);
     });
-    var manuais = lancamentosCache.filter(function(l) {
+    var manuais = b.tipo === 'setor' ? [] : lancamentosCache.filter(function(l) {
         return l.mes === nfMesControle && ((l.tipo === 'bloco' && l.bloco === b.id) || (b.id === 'caixa' && l.tipo === 'caixa'));
     });
 
-    var total = dados.totais[b.id] || 0;
+    var total = (b.tipo === 'setor')
+        ? Math.round(notas.reduce(function(acc, n) { return acc + (Number(n.valor) || 0); }, 0) * 100) / 100
+        : (dados.totais[b.id] || 0);
     var totalMes = dados.protocoladas || 0;
     var html = '<div class="nf-ctrl-total" style="margin-bottom:12px;">' +
         '<div class="nf-rc-label">' + nfEsc(b.nome) + ' · ' + nfNomeMes(nfMesControle) + '</div>' +
@@ -18159,6 +18173,8 @@ function cfRenderizar(manterListas) {
             return '<div class="cf-grupo ' + (g.entra ? 'cf-dentro' : 'cf-fora') + '" onclick="cfAlternarGrupo(\'' + g.id + '\')">' +
                 '<div class="cf-grupo-chk" style="' + (g.entra ? 'background:' + g.cor + ';' : '') + '">' + (g.entra ? '✓' : '') + '</div>' +
                 '<div class="cf-grupo-nome">' + g.icone + ' ' + nfEsc(g.nome) + '</div>' +
+                '<button class="nf-icone-btn" title="Ver as notas deste grupo" ' +
+                'onclick="event.stopPropagation(); nfAbrirSetor(\'' + g.id + '\')">📄</button>' +
                 '<div class="cf-grupo-val">' + nfMoeda(g.valor) +
                 '<small>' + (g.entra ? (r.venda ? cfPct(perc) + ' da venda' : 'na conta') : 'fora da conta') + '</small></div></div>';
         }).join('') + '<div class="cf-total"><span>Entra na conta</span><b>' + nfMoeda(r.bruta) + '</b></div>' +
