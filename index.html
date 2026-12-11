@@ -1892,6 +1892,14 @@
     </div>
 </div>
 
+<div id="nfbloco-screen" class="screen">
+    <div class="screen-header">
+        <button class="back-btn" onclick="trocarTela('controle-screen')">←</button>
+        <h2 id="nfBlocoTitulo">Entradas do grupo</h2>
+    </div>
+    <div id="nfBlocoCorpo" style="padding: 14px 20px 40px;"></div>
+</div>
+
 <div id="vinhos-screen" class="screen">
     <div class="screen-header">
         <button class="back-btn" onclick="trocarTela('main-screen')">←</button>
@@ -15936,13 +15944,14 @@ function nfRenderizarControle() {
         var dias = Object.keys(dados.blocos[b.id]).length;
         var app = dados.doApp[b.id] || 0;
         var planilha = (dados.totais[b.id] || 0) - app;
-        return '<div class="nf-ctrl-bloco' + (b.soma ? '' : ' nf-ctrl-fixo') + '">' +
+        return '<div class="nf-ctrl-bloco' + (b.soma ? '' : ' nf-ctrl-fixo') + '" ' +
+            'onclick="nfAbrirBloco(\'' + b.id + '\')" style="cursor:pointer;" title="Ver as entradas deste grupo">' +
             '<div><span>' + b.icone + ' ' + b.nome + '</span>' + (b.soma ? '' : '<small>custo fixo · não soma</small>') +
             '<small>' + dias + (dias === 1 ? ' dia' : ' dias') + '</small>' +
             (app > 0.005 ? '<small class="nf-ctrl-origem">📱 ' + nfMoeda(app) + ' protocolado no app' +
                 (planilha > 0.005 ? ' · 📄 ' + nfMoeda(planilha) + ' da planilha' : '') + '</small>' : '') +
             '</div>' +
-            '<b>' + nfMoeda(dados.totais[b.id]) + '</b></div>';
+            '<b>' + nfMoeda(dados.totais[b.id]) + ' <span style="opacity:.45;font-weight:400;">›</span></b></div>';
     }).join('');
 
     var caixa = lancamentosCache.filter(function(l) { return l.mes === nfMesControle && l.tipo === 'caixa'; })
@@ -15961,6 +15970,119 @@ function nfRenderizarControle() {
         var hoje = nfHojeIso();
         document.getElementById('nfCaixaData').value = hoje.substr(0, 7) === nfMesControle ? hoje : nfMesControle + '-01';
     }
+}
+
+// ---------- Entradas de um grupo do mês, nota por nota ----------
+// Abre ao tocar no card do bloco. Mostra o grupo por protocolo: que dia foi
+// protocolado, quais notas entraram naquele protocolo, emissão, vencimento e valor.
+function nfAbrirBloco(blocoId) {
+    nfBlocoAberto = blocoId;
+    nfRenderizarBloco();
+    trocarTela('nfbloco-screen');
+}
+var nfBlocoAberto = null;
+
+function nfRenderizarBloco() {
+    var b = null;
+    for (var i = 0; i < NF_BLOCOS.length; i++) { if (NF_BLOCOS[i].id === nfBlocoAberto) { b = NF_BLOCOS[i]; } }
+    var corpo = document.getElementById('nfBlocoCorpo');
+    if (!b || !corpo) { return; }
+    document.getElementById('nfBlocoTitulo').innerText = b.icone + ' ' + b.nome;
+
+    var dados = nfDadosMes(nfMesControle);
+    var temControleAntigo = lancamentosCache.some(function(l) { return l.mes === nfMesControle && l.tipo === 'bloco'; });
+    var notas = dados.notas.filter(function(n) {
+        if (temControleAntigo && n.origem === 'planilha') { return false; }
+        return nfBlocoDaNota(n) === b.id;
+    });
+    var manuais = lancamentosCache.filter(function(l) {
+        return l.mes === nfMesControle && ((l.tipo === 'bloco' && l.bloco === b.id) || (b.id === 'caixa' && l.tipo === 'caixa'));
+    });
+
+    var total = dados.totais[b.id] || 0;
+    var totalMes = dados.protocoladas || 0;
+    var html = '<div class="nf-ctrl-total" style="margin-bottom:12px;">' +
+        '<div class="nf-rc-label">' + nfEsc(b.nome) + ' · ' + nfNomeMes(nfMesControle) + '</div>' +
+        '<div class="nf-ctrl-num">' + nfMoeda(total) + '</div></div>';
+
+    if (!notas.length && !manuais.length) {
+        corpo.innerHTML = html + '<div class="nf-dica">Nenhuma entrada deste grupo no mês.</div>';
+        return;
+    }
+
+    // agrupa por protocolo: a chave é o protocolo quando existe, senão o dia
+    var protocolos = {}, ordem = [];
+    notas.forEach(function(n) {
+        var dia = nfDiaProtocolo(n);
+        var chave = n.protocolo_id ? ('p:' + n.protocolo_id) : ('d:' + dia);
+        if (!protocolos[chave]) {
+            protocolos[chave] = { dia: dia, nome: n.protocolo_nome || null, semProtocolo: !n.protocolo_id, itens: [], total: 0 };
+            ordem.push(chave);
+        }
+        protocolos[chave].itens.push(n);
+        protocolos[chave].total += Number(n.valor) || 0;
+    });
+    ordem.sort(function(a, c) { return String(protocolos[c].dia).localeCompare(String(protocolos[a].dia)); });
+
+    // resumo por fornecedor
+    var forn = {};
+    notas.forEach(function(n) {
+        var k = (n.razao_social || 'Sem fornecedor').trim();
+        if (!forn[k]) { forn[k] = { valor: 0, n: 0 }; }
+        forn[k].valor += Number(n.valor) || 0;
+        forn[k].n++;
+    });
+    var listaForn = Object.keys(forn).map(function(k) { return { nome: k, valor: forn[k].valor, n: forn[k].n }; })
+        .sort(function(a, c) { return c.valor - a.valor; });
+
+    html += '<div class="nf-ctrl-fixos" style="margin:0 0 14px 0;">' +
+        notas.length + (notas.length === 1 ? ' nota' : ' notas') + ' · ' +
+        ordem.length + (ordem.length === 1 ? ' protocolo' : ' protocolos') + ' · ' +
+        listaForn.length + (listaForn.length === 1 ? ' fornecedor' : ' fornecedores') +
+        (totalMes > 0 && b.soma ? ' · ' + (Math.round(total / totalMes * 1000) / 10).toString().replace('.', ',') + '% da compra do mês' : '') +
+        '</div>';
+
+    html += '<div class="nf-secao-titulo">Por fornecedor</div>';
+    html += listaForn.map(function(f) {
+        return '<div class="nf-lanc-linha"><span>' + nfEsc(f.nome) +
+            ' <small style="opacity:.6;">' + f.n + (f.n === 1 ? ' nota' : ' notas') + '</small></span>' +
+            '<b>' + nfMoeda(f.valor) + '</b></div>';
+    }).join('');
+
+    html += '<div class="nf-secao-titulo">Protocolo por protocolo</div>';
+    html += ordem.map(function(k) {
+        var g = protocolos[k];
+        var cab = '<div class="nf-lanc-linha" style="background:var(--surface-2,var(--surface));">' +
+            '<span><b>' + (g.semProtocolo ? 'Sem protocolo' : nfEsc(g.nome || 'Protocolo')) + '</b>' +
+            '<small style="display:block;opacity:.7;">' + (g.dia ? nfDataBR(g.dia) : 'sem data') +
+            ' · ' + g.itens.length + (g.itens.length === 1 ? ' nota' : ' notas') + '</small></span>' +
+            '<b>' + nfMoeda(g.total) + '</b></div>';
+        var linhas = g.itens.slice().sort(function(a, c) {
+            return String(c.data_emissao || '').localeCompare(String(a.data_emissao || ''));
+        }).map(function(n) {
+            var det = [];
+            if (n.data_emissao) { det.push('emitida ' + nfDataBR(n.data_emissao, true)); }
+            if (n.vencimento) { det.push('vence ' + nfDataBR(n.vencimento, true)); }
+            if (n.forma_pagto) { det.push(nfEsc(n.forma_pagto)); }
+            if (n.origem === 'planilha') { det.push('da planilha'); }
+            return '<div class="nf-lanc-linha" style="margin-left:14px;">' +
+                '<span>' + nfEsc(n.razao_social || 'Fornecedor') +
+                '<small style="display:block;opacity:.7;">' + nfRotuloDoc(n) +
+                (det.length ? ' · ' + det.join(' · ') : '') + '</small></span>' +
+                '<b>' + nfMoeda(Number(n.valor) || 0) + '</b></div>';
+        }).join('');
+        return cab + linhas;
+    }).join('');
+
+    if (manuais.length) {
+        html += '<div class="nf-secao-titulo">Lançamentos à mão</div>';
+        html += manuais.sort(function(a, c) { return String(a.data).localeCompare(String(c.data)); }).map(function(l) {
+            return '<div class="nf-lanc-linha"><span>' + (l.data ? nfDataBR(l.data, true) : '—') +
+                (l.descricao ? ' · ' + nfEsc(l.descricao) : '') + '</span><b>' + nfMoeda(Number(l.valor) || 0) + '</b></div>';
+        }).join('');
+    }
+
+    corpo.innerHTML = html;
 }
 
 function nfAdicionarLancamento(tipo) {
