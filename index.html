@@ -1749,6 +1749,7 @@
         <button id="fichasVerTodasBtn" class="ficha-add-ingrediente-btn" style="flex: 1 1 140px;" onclick="alternarListaCompletaFichas()">Ver lista completa</button>
         <button class="ficha-add-ingrediente-btn" style="flex: 1 1 120px;" onclick="insAbrir()">📦 Insumos</button>
         <button class="ficha-add-ingrediente-btn" style="flex: 1 1 120px;" onclick="cmvAbrir()">📊 CMV dos pratos</button>
+        <button class="ficha-add-ingrediente-btn" style="flex: 1 1 150px;" onclick="propAbrir()">🔗 PROD nos pratos</button>
     </div>
     <div class="product-list" id="fichasLista"></div>
     <div class="bottom-bar">
@@ -1987,6 +1988,28 @@
             <button class="btn-cancel" style="flex:0 0 auto;" onclick="insDescartar()">Descartar</button>
             <button class="btn-confirm" style="flex:1;" id="insBtnAplicar" onclick="insAplicar()">Aplicar</button>
         </div>
+    </div>
+</div>
+
+<div id="propagar-screen" class="screen">
+    <div class="screen-header">
+        <button class="back-btn" onclick="trocarTela('fichas-screen')">←</button>
+        <h2>PROD nos pratos</h2>
+    </div>
+    <div class="ins-miolo">
+        <div class="nf-dica" style="margin: 0 0 10px 0;">Quando o custo de uma ficha PROD muda, o preço dela continua congelado nas fichas que a usam. Aqui estão as diferenças. Confira e aplique.</div>
+        <div id="propResumo"></div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin: 10px 0 8px 0;">
+            <button class="ficha-add-ingrediente-btn" style="flex:1 1 120px;" onclick="propMarcarTodos(true)">Marcar todos</button>
+            <button class="ficha-add-ingrediente-btn" style="flex:1 1 120px;" onclick="propMarcarTodos(false)">Desmarcar</button>
+            <button class="ficha-add-ingrediente-btn" style="flex:1 1 120px;" onclick="propCarregar()">🔄 Recarregar</button>
+        </div>
+        <div id="propAviso" class="nf-status" style="display:none;"></div>
+        <div id="propLista"></div>
+    </div>
+    <div class="ins-rodape" id="propRodape" style="display:none;">
+        <div class="ins-rodape-txt" id="propRodapeTxt"></div>
+        <button class="btn-confirm" style="width:100%;" id="propBtnAplicar" onclick="propAplicar()">Aplicar</button>
     </div>
 </div>
 
@@ -6457,6 +6480,118 @@ function insPuxarPrecos() {
         insAviso(achados + (achados === 1 ? ' preço sugerido' : ' preços sugeridos') + ' — confira a lista e toque em Aplicar. Nada foi gravado ainda.');
         insRenderizar();
     });
+}
+
+// ========== PROD como ingrediente das fichas dos pratos ==========
+// O camarão limpo custa o que a ficha PROD dele diz hoje, não o que alguém digitou
+// meses atrás na ficha do prato. Aqui o app mostra a diferença e replica o que for aprovado.
+var propCache = [];
+var propMarcados = {};
+
+function propAviso(t, erro) {
+    var el = document.getElementById('propAviso');
+    if (!el) { return; }
+    if (!t) { el.style.display = 'none'; return; }
+    el.style.display = 'block'; el.innerText = t; el.style.color = erro ? '#E85D5D' : '';
+}
+
+function propAbrir() {
+    trocarTela('propagar-screen');
+    document.getElementById('propLista').innerHTML = '<div class="nf-dica">Comparando as fichas PROD com os pratos...</div>';
+    propCarregar();
+}
+
+function propUnidadesBatem(l) {
+    var a = String(l.ing_unidade || '').trim().toUpperCase();
+    var b = String(l.prod_unidade || '').trim().toUpperCase();
+    return !a || !b || a === b;
+}
+
+function propCarregar() {
+    propAviso('');
+    supabaseRpc('fichas_propagar_preview', {}).then(function(d) {
+        propCache = d || [];
+        propMarcados = {};
+        propCache.forEach(function(l, i) { propMarcados[i] = propUnidadesBatem(l); });
+        propRenderizar();
+    }).catch(function(e) {
+        propAviso('Não consegui comparar as fichas: ' + (e.message || e), true);
+    });
+}
+
+function propMarcarTodos(v) {
+    propCache.forEach(function(l, i) { propMarcados[i] = v; });
+    propRenderizar();
+}
+
+function propAlternar(i) {
+    propMarcados[i] = !propMarcados[i];
+    propRenderizar();
+}
+
+function propRenderizar() {
+    var fichas = {};
+    propCache.forEach(function(l) { fichas[l.ficha_id] = 1; });
+    document.getElementById('propResumo').innerHTML =
+        '<div class="px-total" style="position:static; margin-top:0;">' +
+        '<div class="nf-rc-label">Linhas fora de data</div>' +
+        '<div class="px-total-num">' + propCache.length + '</div>' +
+        '<div class="px-total-sub">em ' + Object.keys(fichas).length + ' fichas</div></div>';
+
+    var el = document.getElementById('propLista');
+    if (!propCache.length) {
+        el.innerHTML = '<div class="nf-dica" style="text-align:center; margin-top:18px;">Tudo em dia: nenhuma ficha está com o custo de um PROD diferente do atual.</div>';
+        propAtualizarRodape();
+        return;
+    }
+    el.innerHTML = propCache.map(function(l, i) {
+        var dif = Number(l.custo_novo) - Number(l.custo_atual);
+        var alerta = propUnidadesBatem(l) ? '' :
+            '<span class="ins-tag ins-tag-alerta">PROD rende em ' + nfEsc(l.prod_unidade) + ', a ficha usa ' + nfEsc(l.ing_unidade) + '</span>';
+        return '<div class="ins-linha" style="grid-template-columns: 28px 1fr 120px; cursor:pointer;" onclick="propAlternar(' + i + ')">' +
+            '<div style="font-size:18px; text-align:center;">' + (propMarcados[i] ? '☑️' : '⬜') + '</div>' +
+            '<div class="ins-nome">' + nfEsc(l.ficha) + alerta +
+            '<small>' + nfEsc(l.ingrediente) + ' · ' + formatarMoeda(l.custo_atual) + ' → ' + formatarMoeda(l.custo_novo) +
+            ' · vem de ' + nfEsc(l.prod) + '</small></div>' +
+            '<div class="cmv-pct ' + (dif > 0 ? 'cmv-ruim' : 'cmv-ok') + '" style="flex:none;">' +
+            (dif > 0 ? '+' : '') + formatarMoeda(dif) + '</div></div>';
+    }).join('');
+    propAtualizarRodape();
+}
+
+function propAtualizarRodape() {
+    var n = 0;
+    Object.keys(propMarcados).forEach(function(k) { if (propMarcados[k]) { n++; } });
+    var rodape = document.getElementById('propRodape');
+    rodape.style.display = n ? 'block' : 'none';
+    if (!n) { return; }
+    var fichas = {};
+    propCache.forEach(function(l, i) { if (propMarcados[i]) { fichas[l.ficha_id] = 1; } });
+    document.getElementById('propRodapeTxt').innerText =
+        n + (n === 1 ? ' linha marcada' : ' linhas marcadas') + ' em ' + Object.keys(fichas).length + ' fichas';
+    document.getElementById('propBtnAplicar').innerText = 'Aplicar ' + n;
+}
+
+function propAplicar() {
+    var dados = [];
+    propCache.forEach(function(l, i) {
+        if (propMarcados[i]) { dados.push({ ficha_id: l.ficha_id, ingrediente: l.ingrediente, custo: l.custo_novo }); }
+    });
+    if (!dados.length) { return; }
+    var btn = document.getElementById('propBtnAplicar');
+    btn.disabled = true; btn.innerText = 'Aplicando...';
+    supabaseRpc('fichas_propagar_aplicar', { p_dados: dados }).then(function(n) {
+        propAviso('Pronto: ' + n + (Number(n) === 1 ? ' ficha atualizada' : ' fichas atualizadas') + '. Se um PROD usa outro PROD, rode de novo para pegar o próximo nível.');
+        sincronizarFichasSupabase();
+        return supabaseRpc('fichas_propagar_preview', {});
+    }).then(function(d) {
+        propCache = d || [];
+        propMarcados = {};
+        propCache.forEach(function(l, i) { propMarcados[i] = propUnidadesBatem(l); });
+        propRenderizar();
+    }).catch(function(e) {
+        propAviso('Não deu para aplicar: ' + (e.message || e), true);
+    }).then(function() { btn.disabled = false; propAtualizarRodape(); });
 }
 
 // ================= CMV por prato =================
