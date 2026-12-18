@@ -707,21 +707,41 @@
     .px-barra { padding: 0 20px 4px 20px; }
     .px-barra button { width: 100%; border: none; border-radius: 16px; padding: 13px; cursor: pointer;
         background: rgba(63,184,175,0.18); color: #3FB8AF; font-family: 'Inter', sans-serif; font-size: 13.5px; font-weight: 700; }
-    .px-linha { display: flex; align-items: center; gap: 7px; background: var(--surface); border-radius: 14px; padding: 9px 10px; margin-bottom: 8px; }
+    .px-miolo { max-width: 920px; margin: 0 auto; }
+    .px-linha { display: flex; align-items: center; gap: 9px; background: var(--surface); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
     .px-linha.px-ativa { box-shadow: inset 0 0 0 1.5px rgba(63,184,175,0.55); }
-    .px-nome { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; line-height: 1.25; }
-    .px-nome small { display: block; font-size: 10.5px; font-weight: 500; color: var(--text-dim); margin-top: 1px; }
+    .px-linha:not(.px-ativa) .px-nome { opacity: .62; }
+    .px-nome { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.25; }
+    .px-nome small { display: block; font-size: 11px; font-weight: 500; color: var(--text-dim); margin-top: 2px; }
     .px-linha input { background: var(--surface-2); border: none; border-radius: 10px; color: var(--text);
-        font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 14px; padding: 9px 6px; text-align: center; min-width: 0; }
-    .px-linha input.px-qtd { flex: 0 0 58px; }
-    .px-linha input.px-preco { flex: 0 0 66px; }
+        font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 20px; padding: 10px 6px; text-align: center; min-width: 0; }
+    .px-linha input:focus { outline: none; box-shadow: inset 0 0 0 2px #3FB8AF; }
+    .px-linha input.px-qtd { flex: 0 0 92px; }
+    .px-linha input.px-preco { flex: 0 0 92px; font-size: 16px; color: var(--text-dim); }
+    .px-linha input.px-preco:focus { color: var(--text); }
+    .px-sub { flex: 0 0 112px; text-align: right; font-family: 'Space Grotesk', sans-serif;
+        font-weight: 700; font-size: 16px; color: #3FB8AF; }
+    .px-sub.px-sub-zero { color: var(--text-dim); opacity: .35; }
     .px-nome b { color: #3FB8AF; font-weight: 700; }
-    .px-cab { display: flex; gap: 7px; padding: 0 10px 6px 10px; font-size: 10px; font-weight: 700;
+    .px-cab { display: flex; gap: 9px; padding: 0 12px 6px 12px; font-size: 10px; font-weight: 700;
         text-transform: uppercase; letter-spacing: .4px; color: var(--text-dim); }
     .px-cab span:nth-child(1) { flex: 1; }
-    .px-cab span:nth-child(2) { flex: 0 0 58px; text-align: center; }
-    .px-cab span:nth-child(3) { flex: 0 0 66px; text-align: center; }
+    .px-cab span:nth-child(2) { flex: 0 0 92px; text-align: center; }
+    .px-cab span:nth-child(3) { flex: 0 0 92px; text-align: center; }
+    .px-cab span:nth-child(4) { flex: 0 0 112px; text-align: right; }
+    .px-sub-mob { display: none; }
+    @media (max-width: 560px) {
+        .px-sub, .px-cab span:nth-child(4) { display: none; }
+        .px-sub-mob { display: inline; }
+        .px-linha { gap: 7px; padding: 9px 10px; }
+        .px-cab { gap: 7px; padding: 0 10px 6px 10px; }
+        .px-nome { font-size: 13.5px; }
+        .px-linha input { font-size: 17px; padding: 9px 4px; }
+        .px-linha input.px-qtd, .px-cab span:nth-child(2) { flex: 0 0 74px; }
+        .px-linha input.px-preco, .px-cab span:nth-child(3) { flex: 0 0 74px; font-size: 14px; }
+    }
     .px-total { background: var(--surface); border-radius: 20px; padding: 16px; text-align: center; margin-top: 12px;
+        position: sticky; bottom: 8px; z-index: 5;
         box-shadow: 0 6px 16px rgba(0,0,0,0.35); }
     .px-total .px-total-num { font-family: 'Space Grotesk', sans-serif; font-size: 32px; font-weight: 700; color: #3FB8AF; line-height: 1.15; }
     .px-total .px-total-sub { font-size: 12px; color: var(--text-dim); margin-top: 3px; }
@@ -1600,7 +1620,7 @@
         <button class="back-btn" onclick="pxVoltar()">←</button>
         <h2 id="pxTitulo">Receber peixes</h2>
     </div>
-    <div style="padding: 14px 20px 24px 20px;">
+    <div class="px-miolo" style="padding: 14px 20px 24px 20px;">
         <div class="nf-linha2">
             <div><label class="nf-label" for="pxData">Data do recebimento</label>
             <input type="date" id="pxData" class="text-input" onchange="pxMudarCabecalho()"></div>
@@ -1610,7 +1630,7 @@
 
         <div class="nf-secao-titulo">O que chegou</div>
         <div class="nf-dica" style="margin: -4px 2px 10px 2px;">Digite o peso de cada item. O preço já vem do último recebimento — corrija se o do dia for outro.</div>
-        <div class="px-cab"><span>Produto</span><span>Kg</span><span>R$/kg</span></div>
+        <div class="px-cab"><span>Produto</span><span>Kg</span><span>R$/kg</span><span>Total</span></div>
         <div id="pxItens"></div>
         <button class="cf-add" onclick="pxNovoProduto()">+ Adicionar outro produto</button>
 
@@ -17743,9 +17763,10 @@ function pxRenderizar() {
         var ativa = Number(it.qtd) > 0;
         return '<div class="px-linha' + (ativa ? ' px-ativa' : '') + '">' +
             '<div class="px-nome">' + nfEsc(it.nome) +
-            (ativa ? '<small>' + cfNum(it.qtd) + ' kg × ' + nfMoeda(it.preco) + ' = <b>' + nfMoeda(sub) + '</b></small>' : '') + '</div>' +
-            '<input type="text" class="px-qtd" inputmode="decimal" placeholder="0" value="' + (Number(it.qtd) ? cfNum(it.qtd) : '') + '" onchange="pxMudarItem(' + i + ',\'qtd\',this.value)">' +
-            '<input type="text" class="px-preco" inputmode="decimal" placeholder="0,00" value="' + (Number(it.preco) ? cfNum(it.preco) : '') + '" onchange="pxMudarItem(' + i + ',\'preco\',this.value)">' +
+            (ativa ? '<small>' + cfNum(it.qtd) + ' kg × ' + nfMoeda(it.preco) + '<span class="px-sub-mob"> = <b>' + nfMoeda(sub) + '</b></span></small>' : '') + '</div>' +
+            '<input type="text" class="px-qtd" inputmode="decimal" placeholder="0" value="' + (Number(it.qtd) ? cfNum(it.qtd) : '') + '" onkeydown="pxTecla(event,' + i + ')" onchange="pxMudarItem(' + i + ',\'qtd\',this.value)">' +
+            '<input type="text" class="px-preco" inputmode="decimal" placeholder="0,00" value="' + (Number(it.preco) ? cfNum(it.preco) : '') + '" onkeydown="pxTecla(event,' + i + ')" onchange="pxMudarItem(' + i + ',\'preco\',this.value)">' +
+            '<div class="px-sub' + (sub > 0 ? '' : ' px-sub-zero') + '">' + nfMoeda(sub) + '</div>' +
             '</div>';
     }).join('');
 
@@ -17775,6 +17796,15 @@ function pxRenderizarHistorico() {
     }).join('') : '<div class="nf-dica" style="margin:0;">Nenhum recebimento salvo ainda.</div>';
 }
 
+function pxTecla(e, i) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    var campo = e.target.classList.contains('px-preco') ? 'preco' : 'qtd';
+    pxMudarItem(i, campo, e.target.value);
+    var campos = document.querySelectorAll('#pxItens .px-qtd');
+    var prox = campos[i + 1] || campos[0];
+    if (prox) { prox.focus(); prox.select(); prox.scrollIntoView({ block: 'center' }); }
+}
 function pxMudarItem(i, campo, valor) {
     if (!pxAtual || !pxAtual.itens[i]) return;
     pxAtual.itens[i][campo] = nfParseValor(valor) || null;
