@@ -164,6 +164,36 @@
     .chk-acoes { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; padding: 4px 20px 0 20px; }
     .chk-acoes .ficha-add-ingrediente-btn { width: auto; flex: 1 1 110px; margin-top: 0; padding: 12px 10px; }
     .chk-acoes .chk-acoes-icone { flex: 0 0 48px; width: 48px; padding: 12px 0; font-size: 15px; }
+    /* ---- Manipulação de proteínas ---- */
+    .mn-btn-destaque { background: rgba(63,184,175,0.18) !important; color: #5FD4C9 !important; border-style: solid !important; border-color: rgba(63,184,175,0.45) !important; }
+    .mn-busca-wrap { position: relative; }
+    .mn-sugestoes { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; background: var(--surface);
+        border-radius: 14px; box-shadow: 0 10px 28px rgba(0,0,0,0.5); overflow: hidden; max-height: 360px; overflow-y: auto; }
+    .mn-sug { padding: 11px 14px; cursor: pointer; font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600; border-bottom: 1px solid var(--line); }
+    .mn-sug:last-child { border-bottom: none; }
+    .mn-sug small { display: block; font-size: 11px; font-weight: 500; color: var(--text-dim); margin-top: 2px; }
+    .mn-sug.mn-sel, .mn-sug:hover { background: rgba(63,184,175,0.16); }
+    .mn-sug mark { background: none; color: #5FD4C9; }
+    .mn-card { background: var(--surface); border-radius: 16px; padding: 14px 16px; margin-top: 10px; box-shadow: inset 0 0 0 1.5px rgba(63,184,175,0.45); }
+    .mn-card-nome { font-family: 'Inter', sans-serif; font-size: 16px; font-weight: 700; }
+    .mn-card-info { font-family: 'Inter', sans-serif; font-size: 12px; color: var(--text-dim); margin-top: 4px; line-height: 1.5; }
+    .mn-card-trocar { float: right; border: none; background: none; color: #5FD4C9; font-weight: 700; font-size: 12px; cursor: pointer; padding: 2px 0 6px 10px; }
+    input.mn-num { font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 700; }
+    .mn-res { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+    .mn-res-box { background: var(--surface); border-radius: 14px; padding: 12px 10px; text-align: center; }
+    .mn-res-box span { display: block; font-family: 'Inter', sans-serif; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--text-dim); }
+    .mn-res-box b { display: block; font-family: 'Space Grotesk', sans-serif; font-size: 22px; color: var(--text); margin-top: 4px; }
+    .mn-res-box small { display: block; font-family: 'Inter', sans-serif; font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+    .mn-res-destaque { box-shadow: inset 0 0 0 1.5px rgba(63,184,175,0.55); }
+    .mn-res-destaque b { color: #3FB8AF; }
+    .mn-alerta { margin-top: 10px; padding: 11px 14px; border-radius: 12px; background: rgba(240,165,0,0.14); color: #F3C25C;
+        font-family: 'Inter', sans-serif; font-size: 12.5px; line-height: 1.45; }
+    .mn-impacto { margin-top: 10px; font-family: 'Inter', sans-serif; font-size: 12.5px; color: var(--text-dim); line-height: 1.5; }
+    .mn-hist { display: grid; grid-template-columns: 74px 1fr auto; gap: 10px; align-items: center; background: var(--surface);
+        border-radius: 12px; padding: 10px 12px; margin-bottom: 6px; font-family: 'Inter', sans-serif; font-size: 12.5px; }
+    .mn-hist b { font-family: 'Space Grotesk', sans-serif; font-size: 15px; }
+    .mn-hist small { color: var(--text-dim); font-size: 11px; }
+    @media (max-width: 560px) { .mn-res { grid-template-columns: 1fr 1fr; } .mn-res-box b { font-size: 19px; } }
     /* ---- Central de insumos e CMV dos pratos ---- */
     .ins-miolo { max-width: 920px; margin: 0 auto; padding: 14px 20px 120px 20px; }
     .ins-filtros { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -1750,6 +1780,7 @@
         <button class="ficha-add-ingrediente-btn" style="flex: 1 1 120px;" onclick="insAbrir()">📦 Insumos</button>
         <button class="ficha-add-ingrediente-btn" style="flex: 1 1 120px;" onclick="cmvAbrir()">📊 CMV dos pratos</button>
         <button class="ficha-add-ingrediente-btn" style="flex: 1 1 150px;" onclick="propAbrir()">🔗 PROD nos pratos</button>
+        <button class="ficha-add-ingrediente-btn mn-btn-destaque" style="flex: 1 1 100%;" onclick="mnAbrir()">🐟 Atualizar preço das proteínas</button>
     </div>
     <div class="product-list" id="fichasLista"></div>
     <div class="bottom-bar">
@@ -1988,6 +2019,61 @@
             <button class="btn-cancel" style="flex:0 0 auto;" onclick="insDescartar()">Descartar</button>
             <button class="btn-confirm" style="flex:1;" id="insBtnAplicar" onclick="insAplicar()">Aplicar</button>
         </div>
+    </div>
+</div>
+
+<div id="manip-screen" class="screen">
+    <div class="screen-header">
+        <button class="back-btn" onclick="trocarTela('fichas-screen')">←</button>
+        <h2>Atualizar preço das proteínas</h2>
+    </div>
+    <div class="ins-miolo">
+        <div class="nf-dica" style="margin: 0 0 10px 0;">Pese antes e depois da limpeza. Ao arquivar, o app atualiza o preço do in natura, a ficha PROD e as fichas dos pratos que usam essa proteína — e guarda o rendimento no histórico.</div>
+
+        <div class="nf-secao-titulo" style="margin-top:4px;">1 · Proteína</div>
+        <div class="mn-busca-wrap">
+            <input type="text" id="mnBusca" class="text-input" placeholder="🔍 Digite: cam 25, bac posta, polvo..." autocomplete="off"
+                   oninput="mnSugerir()" onfocus="mnSugerir()" onkeydown="mnTeclaBusca(event)">
+            <div id="mnSugestoes" class="mn-sugestoes" style="display:none;"></div>
+        </div>
+        <div id="mnEscolhida"></div>
+
+        <div id="mnForm" style="display:none;">
+            <div class="nf-secao-titulo">2 · Antes da manipulação</div>
+            <div class="nf-linha2">
+                <div><label class="nf-label" for="mnData">Data</label>
+                <input type="date" id="mnData" class="text-input"></div>
+                <div><label class="nf-label" for="mnIngrediente">In natura</label>
+                <select id="mnIngrediente" class="text-input" onchange="mnIngredienteMudou()"></select></div>
+            </div>
+            <div class="nf-linha2">
+                <div><label class="nf-label" for="mnBruto">Peso bruto (kg)</label>
+                <input type="text" id="mnBruto" class="text-input mn-num" inputmode="decimal" placeholder="0,000" oninput="mnCalcular()"></div>
+                <div><label class="nf-label" for="mnPreco">Preço por kg (R$)</label>
+                <input type="text" id="mnPreco" class="text-input mn-num" inputmode="decimal" placeholder="0,00" oninput="mnCalcular()">
+                <div class="nf-dica" id="mnPrecoOrigem" style="margin:3px 2px 0 2px;"></div></div>
+            </div>
+
+            <div class="nf-secao-titulo">3 · Depois da manipulação</div>
+            <div class="nf-linha2">
+                <div><label class="nf-label" for="mnLimpo">Peso limpo (kg)</label>
+                <input type="text" id="mnLimpo" class="text-input mn-num" inputmode="decimal" placeholder="0,000" oninput="mnLimpoMudou()"></div>
+                <div><label class="nf-label" for="mnPorcoes" id="mnPorcoesLabel">Porções</label>
+                <input type="text" id="mnPorcoes" class="text-input mn-num" inputmode="decimal" placeholder="opcional" oninput="mnPorcoesTocado=true; mnCalcular()"></div>
+            </div>
+            <label class="nf-label" for="mnObs">Observação</label>
+            <input type="text" id="mnObs" class="text-input" placeholder="Ex: lote com muita cabeça, fornecedor novo">
+
+            <div id="mnResultado"></div>
+            <div id="mnAviso" class="nf-status" style="display:none;"></div>
+            <button class="nf-protocolos-btn px-salvar" id="mnBtnArquivar" style="margin-top:12px;" onclick="mnArquivar()">📦 Arquivar e atualizar fichas</button>
+
+            <div class="nf-secao-titulo">Histórico desta proteína</div>
+            <div id="mnHistoricoFicha"></div>
+        </div>
+
+        <div class="nf-secao-titulo">Rendimento das proteínas</div>
+        <div id="mnResumo"></div>
     </div>
 </div>
 
@@ -6592,6 +6678,523 @@ function propAplicar() {
     }).catch(function(e) {
         propAviso('Não deu para aplicar: ' + (e.message || e), true);
     }).then(function() { btn.disabled = false; propAtualizarRodape(); });
+}
+
+// ================= Manipulação de proteínas =================
+// Pesa antes e depois da limpeza: o rendimento medido vira o custo da ficha PROD, o preço
+// pago vira o custo do in natura em todas as fichas, e o prato recebe o PROD atualizado.
+// Cada manipulação fica guardada — é daí que sai o fator de correção médio de cada proteína.
+var mnFicha = null;        // ficha PROD escolhida (ou {novo:true, nome})
+var mnResumo = [];         // fator médio por proteína, vindo do banco
+var mnPrecoPeixe = {};     // último preço de recebimento de peixe por insumo
+var mnSugIdx = -1;
+var mnPorcoesTocado = false;
+
+// Peso precisa de 3 casas (0,186 kg); por isso não usa o nfParseValor, que arredonda em 2.
+function mnNum(s) {
+    s = String(s || '').replace(/[R$\s]/g, '');
+    if (!s) { return 0; }
+    if (s.indexOf(',') >= 0) { s = s.replace(/\./g, '').replace(',', '.'); }
+    var n = parseFloat(s);
+    return isNaN(n) ? 0 : n;
+}
+function mnFmt(n, casas) { return (Number(n) || 0).toFixed(casas).replace('.', ','); }
+function mnPct(n) { return mnFmt(n * 100, 1) + '%'; }
+
+function mnUnidade(f) {
+    var u = String((f && f.unidadeRendimento) || 'KG').trim().toUpperCase();
+    if (u === 'KG' || u === 'KILO' || u === 'QUILO') { return 'KG'; }
+    if (u === 'PORÇÃO' || u === 'PORCAO' || u === 'PO') { return 'PO'; }
+    return u;
+}
+function mnRotuloUnidade(f) {
+    var u = mnUnidade(f);
+    return u === 'KG' ? 'kg' : (u === 'PO' ? 'porção' : String(f.unidadeRendimento || 'un').toLowerCase());
+}
+// "PROD - Lula Limpa (Pct 250G)" → 0,25 kg por pacote
+function mnPesoPacote(nome) {
+    var m = String(nome || '').match(/(\d+(?:[.,]\d+)?)\s*(G|GR|KG)\b/i);
+    if (!m) { return 0; }
+    var v = parseFloat(m[1].replace(',', '.'));
+    return /KG/i.test(m[2]) ? v : v / 1000;
+}
+
+function mnProds() {
+    return (fichasCache || []).filter(function(f) { return /^\s*PROD\b/i.test(f.nome || ''); });
+}
+// O in natura principal é a linha em KG que mais pesa no custo da ficha.
+function mnLinhasKg(f) {
+    return (f.ingredientes || []).filter(function(i) {
+        var u = String(i.unidade || '').trim().toUpperCase();
+        return (u === 'KG' || u === '') && insChave(i.nome) !== insChave(f.nome);
+    }).sort(function(a, b) {
+        return (Number(b.qtd) * Number(b.custo)) - (Number(a.qtd) * Number(a.custo));
+    });
+}
+function mnEhProteinaProvavel(f) {
+    var ings = f.ingredientes || [];
+    if (!ings.length || ings.length > 3) { return false; }
+    var kg = mnLinhasKg(f);
+    if (!kg.length) { return false; }
+    var total = ings.reduce(function(s, i) { return s + (Number(i.qtd) || 0) * (Number(i.custo) || 0); }, 0);
+    var principal = (Number(kg[0].qtd) || 0) * (Number(kg[0].custo) || 0);
+    return total > 0 && principal / total >= 0.6;
+}
+function mnResumoDe(fid) {
+    for (var i = 0; i < mnResumo.length; i++) { if (String(mnResumo[i].ficha_id) === String(fid)) { return mnResumo[i]; } }
+    return null;
+}
+
+function mnAbrir() {
+    trocarTela('manip-screen');
+    if (!fichasCache.length) { sincronizarFichasSupabase(); }
+    document.getElementById('mnData').value = nfHojeIso();
+    mnCarregarResumo();
+    mnCarregarPrecosPeixe();
+    if (!mnFicha) { setTimeout(function() { var b = document.getElementById('mnBusca'); if (b) { b.focus(); } }, 120); }
+}
+
+function mnCarregarResumo() {
+    supabaseRpc('manipulacao_resumo', {}).then(function(d) {
+        mnResumo = d || [];
+        mnRenderizarResumo();
+        if (mnFicha && !mnFicha.novo) { mnRenderizarEscolhida(); mnCalcular(); }
+    }).catch(function() { mnResumo = []; mnRenderizarResumo(); });
+}
+
+function mnCarregarPrecosPeixe() {
+    supabaseGet('peixes_recebimentos', 'select=data,itens&order=data.desc&limit=80', function(err, d) {
+        mnPrecoPeixe = {};
+        (d || []).forEach(function(r) {
+            (r.itens || []).forEach(function(it) {
+                var k = insChave(it.nome), p = Number(it.preco) || 0;
+                if (!k || !p) { return; }
+                if (!mnPrecoPeixe[k] || String(r.data) > String(mnPrecoPeixe[k].data)) { mnPrecoPeixe[k] = { preco: p, data: r.data }; }
+            });
+        });
+        if (mnFicha && !document.getElementById('mnPreco').value) { mnPreencherPreco(); }
+    });
+}
+
+// ---- busca com abreviação: "cam 25" acha Camarão 25/30, "bac pos" acha Bacalhau Posta ----
+function mnTextoBusca(f) {
+    var nome = String(f.nome || '').replace(/^\s*PROD\s*-\s*/i, '');
+    var ings = (f.ingredientes || []).map(function(i) { return i.nome; }).join(' ');
+    return insChave(nome) + ' | ' + insChave(ings);
+}
+// Pontua cada pedaço digitado: palavra exata no nome vale 3, começo de palavra no nome 2,
+// só nos ingredientes 1. Assim "cam 25" acha o 25/30 antes do pacote de 250 g.
+function mnCasa(f, tokens) {
+    if (!tokens.length) { return 0; }
+    var nome = insChave(String(f.nome || '').replace(/^\s*PROD\s*-\s*/i, '')).split(' ');
+    var resto = mnTextoBusca(f).split(/[ |]+/);
+    var pontos = 0;
+    for (var t = 0; t < tokens.length; t++) {
+        var tk = tokens[t];
+        if (nome.indexOf(tk) >= 0) { pontos += 3; continue; }
+        if (nome.some(function(w) { return w.indexOf(tk) === 0; })) { pontos += 2; continue; }
+        if (resto.some(function(w) { return w.indexOf(tk) === 0; })) { pontos += 1; continue; }
+        return -1;
+    }
+    return pontos;
+}
+
+function mnSugerir() {
+    var q = insChave(document.getElementById('mnBusca').value);
+    var tokens = q ? q.split(' ') : [];
+    var box = document.getElementById('mnSugestoes');
+    var prods = mnProds();
+    var lista;
+    if (!tokens.length) {
+        // sem texto: primeiro as que já têm histórico, depois as que parecem proteína
+        lista = prods.filter(function(f) { return mnResumoDe(f.id) || mnEhProteinaProvavel(f); })
+            .sort(function(a, b) {
+                var ra = mnResumoDe(a.id) ? 0 : 1, rb = mnResumoDe(b.id) ? 0 : 1;
+                return ra - rb || String(a.nome).localeCompare(String(b.nome));
+            });
+    } else {
+        lista = prods.map(function(f) { return { f: f, s: mnCasa(f, tokens) }; })
+            .filter(function(x) { return x.s >= 0; })
+            .sort(function(a, b) { return b.s - a.s || String(a.f.nome).localeCompare(String(b.f.nome)); })
+            .map(function(x) { return x.f; });
+    }
+    lista = lista.slice(0, 12);
+    mnSugIdx = lista.length ? 0 : -1;
+    window._mnSugLista = lista;
+
+    var html = lista.map(function(f, i) {
+        var r = mnResumoDe(f.id);
+        var sub = formatarMoeda(f.custoPorcao) + '/' + mnRotuloUnidade(f);
+        var kg = mnLinhasKg(f)[0];
+        if (kg) { sub += ' · entra ' + kg.nome; }
+        if (r) { sub += ' · fator médio ' + mnFmt(r.fator_medio, 2) + ' em ' + r.n; }
+        return '<div class="mn-sug' + (i === 0 ? ' mn-sel' : '') + '" onmousedown="mnEscolher(' + i + ')">' +
+            nfEsc(f.nome) + '<small>' + nfEsc(sub) + '</small></div>';
+    }).join('');
+    var digitado = document.getElementById('mnBusca').value.trim();
+    if (digitado) {
+        html += '<div class="mn-sug" onmousedown="mnNova()">＋ Criar ficha nova: PROD - ' + nfEsc(digitado) +
+            '<small>Para uma proteína que ainda não tem ficha PROD</small></div>';
+    }
+    box.innerHTML = html || '<div class="mn-sug" style="cursor:default;">Nenhuma ficha PROD carregada ainda.</div>';
+    box.style.display = 'block';
+}
+
+function mnTeclaBusca(e) {
+    var lista = window._mnSugLista || [];
+    var itens = document.querySelectorAll('#mnSugestoes .mn-sug');
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!itens.length) { return; }
+        mnSugIdx = (mnSugIdx + (e.key === 'ArrowDown' ? 1 : -1) + itens.length) % itens.length;
+        itens.forEach(function(el, i) { el.classList.toggle('mn-sel', i === mnSugIdx); });
+        itens[mnSugIdx].scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (mnSugIdx >= 0 && mnSugIdx < lista.length) { mnEscolher(mnSugIdx); }
+        else if (mnSugIdx === lista.length) { mnNova(); }
+    } else if (e.key === 'Escape') {
+        document.getElementById('mnSugestoes').style.display = 'none';
+    }
+}
+document.addEventListener('click', function(e) {
+    var box = document.getElementById('mnSugestoes');
+    if (box && !e.target.closest('.mn-busca-wrap')) { box.style.display = 'none'; }
+});
+
+function mnEscolher(i) {
+    var f = (window._mnSugLista || [])[i];
+    if (!f) { return; }
+    mnFicha = f;
+    mnPrepararForm();
+}
+
+function mnNova() {
+    var nome = document.getElementById('mnBusca').value.trim();
+    if (!nome) { return; }
+    var unidade = confirm('A ficha nova rende em QUILO?\n\nOK = quilo (ex: filé limpo por kg)\nCancelar = unidade/pacote (ex: pacote de 250 g)') ? 'KG' : 'UN';
+    var inNatura = prompt('Nome do produto in natura, como vem do fornecedor:', nome.toUpperCase() + ' INTEIRO');
+    if (inNatura === null || !inNatura.trim()) { return; }
+    mnFicha = {
+        novo: true, id: null,
+        nome: 'PROD - ' + nome.replace(/^\s*PROD\s*-\s*/i, ''),
+        unidadeRendimento: unidade, porcoes: 1, custoPorcao: 0,
+        ingredientes: [{ nome: inNatura.trim().toUpperCase(), qtd: 0, unidade: 'KG', custo: 0, fator: 1 }]
+    };
+    mnPrepararForm();
+}
+
+function mnPrepararForm() {
+    document.getElementById('mnSugestoes').style.display = 'none';
+    document.getElementById('mnBusca').value = '';
+    document.getElementById('mnBusca').parentNode.style.display = 'none';
+    ['mnBruto', 'mnPreco', 'mnLimpo', 'mnPorcoes', 'mnObs'].forEach(function(id) { document.getElementById(id).value = ''; });
+    if (!document.getElementById('mnData').value) { document.getElementById('mnData').value = nfHojeIso(); }
+    mnPorcoesTocado = false;
+    mnAvisoMsg('');
+
+    var sel = document.getElementById('mnIngrediente');
+    var kg = mnLinhasKg(mnFicha);
+    if (!kg.length) { kg = (mnFicha.ingredientes || []).slice(0, 1); }
+    sel.innerHTML = kg.map(function(i, n) {
+        return '<option value="' + n + '">' + nfEsc(i.nome) + '</option>';
+    }).join('');
+    window._mnIngOpcoes = kg;
+
+    var u = mnUnidade(mnFicha);
+    var pct = mnPesoPacote(mnFicha.nome);
+    document.getElementById('mnPorcoesLabel').innerText =
+        u === 'KG' ? 'Porções (opcional)' :
+        (pct ? 'Pacotes de ' + mnFmt(pct * 1000, 0) + ' g' : (u === 'PO' ? 'Quantas porções saíram' : 'Quantas unidades saíram'));
+    document.getElementById('mnPorcoes').placeholder = u === 'KG' ? 'opcional' : 'obrigatório';
+
+    document.getElementById('mnForm').style.display = 'block';
+    mnRenderizarEscolhida();
+    mnPreencherPreco();
+    mnCalcular();
+    mnCarregarHistoricoFicha();
+    setTimeout(function() { document.getElementById('mnBruto').focus(); }, 80);
+}
+
+function mnTrocar() {
+    mnFicha = null;
+    document.getElementById('mnForm').style.display = 'none';
+    document.getElementById('mnEscolhida').innerHTML = '';
+    var w = document.getElementById('mnBusca').parentNode;
+    w.style.display = 'block';
+    document.getElementById('mnBusca').focus();
+    mnSugerir();
+}
+
+function mnIngredienteAtual() {
+    var ops = window._mnIngOpcoes || [];
+    var i = Number(document.getElementById('mnIngrediente').value) || 0;
+    return ops[i] || ops[0] || null;
+}
+function mnIngredienteMudou() { mnPreencherPreco(); mnCalcular(); }
+
+function mnPreencherPreco() {
+    var ing = mnIngredienteAtual();
+    var campo = document.getElementById('mnPreco');
+    var origem = document.getElementById('mnPrecoOrigem');
+    if (!ing) { origem.innerText = ''; return; }
+    var px = mnPrecoPeixe[insChave(ing.nome)];
+    if (px) {
+        campo.value = mnFmt(px.preco, 2);
+        origem.innerText = 'do recebimento de peixe de ' + nfDataBR(px.data) + ' — corrija se for outro';
+    } else if (Number(ing.custo) > 0) {
+        campo.value = mnFmt(ing.custo, 2);
+        origem.innerText = 'preço que está na ficha hoje — corrija com o da nota';
+    } else {
+        campo.value = '';
+        origem.innerText = '';
+    }
+}
+
+function mnRenderizarEscolhida() {
+    var f = mnFicha;
+    if (!f) { document.getElementById('mnEscolhida').innerHTML = ''; return; }
+    var r = f.novo ? null : mnResumoDe(f.id);
+    var info = f.novo
+        ? 'Ficha nova · rende em ' + mnRotuloUnidade(f) + ' · será criada ao arquivar'
+        : 'Hoje: ' + formatarMoeda(f.custoPorcao) + ' por ' + mnRotuloUnidade(f) +
+          ' · rende ' + mnFmt(f.porcoes, 3).replace(/,?0+$/, '') + ' ' + mnRotuloUnidade(f);
+    if (Number(f.fatorFicha) && Number(f.fatorFicha) !== 1) { info += ' · fator da ficha ×' + mnFmt(f.fatorFicha, 2); }
+    var hist = r
+        ? '<br>Histórico: ' + r.n + (Number(r.n) === 1 ? ' manipulação' : ' manipulações') +
+          ' · fator médio <b>' + mnFmt(r.fator_medio, 2) + '</b>' +
+          (Number(r.n) > 1 ? ' (de ' + mnFmt(r.fator_min, 2) + ' a ' + mnFmt(r.fator_max, 2) + ')' : '') +
+          ' · aproveitamento ' + mnPct(r.aprov_medio) + ' · última em ' + nfDataBR(r.ultima)
+        : (f.novo ? '' : '<br>Primeira manipulação registrada desta proteína.');
+    document.getElementById('mnEscolhida').innerHTML =
+        '<div class="mn-card"><button class="mn-card-trocar" onclick="mnTrocar()">trocar</button>' +
+        '<div class="mn-card-nome">' + nfEsc(f.nome) + '</div>' +
+        '<div class="mn-card-info">' + info + hist + '</div></div>';
+}
+
+function mnLimpoMudou() {
+    // pacote de peso fixo: sugere quantos pacotes saem, enquanto você não digitar outro número
+    var pct = mnPesoPacote(mnFicha && mnFicha.nome);
+    if (pct && !mnPorcoesTocado) {
+        var limpo = mnNum(document.getElementById('mnLimpo').value);
+        document.getElementById('mnPorcoes').value = limpo > 0 ? String(Math.floor(limpo / pct + 1e-9)) : '';
+    }
+    mnCalcular();
+}
+
+// Mesma conta que o banco faz no manipulacao_aplicar, para a prévia bater com o que vai ser gravado.
+function mnSimular() {
+    var f = mnFicha, ing = mnIngredienteAtual();
+    if (!f || !ing) { return null; }
+    var bruto = mnNum(document.getElementById('mnBruto').value);
+    var preco = mnNum(document.getElementById('mnPreco').value);
+    var limpo = mnNum(document.getElementById('mnLimpo').value);
+    var porc = mnNum(document.getElementById('mnPorcoes').value);
+    if (!(bruto > 0 && preco > 0 && limpo > 0)) { return { incompleto: true }; }
+    var u = mnUnidade(f);
+    var q0 = 0;
+    (f.ingredientes || []).forEach(function(i) { if (insChave(i.nome) === insChave(ing.nome) && !q0) { q0 = Number(i.qtd) || 0; } });
+    var escala = q0 > 0 ? bruto / q0 : 1;
+    var total = bruto * preco;
+    (f.ingredientes || []).forEach(function(i) {
+        if (insChave(i.nome) === insChave(ing.nome)) { return; }
+        total += (Number(i.qtd) || 0) * escala * (Number(i.custo) || 0) * (Number(i.fator) || 1);
+    });
+    var rend = u === 'KG' ? limpo : porc;
+    return {
+        bruto: bruto, preco: preco, limpo: limpo, porc: porc, unidade: u,
+        fator: bruto / limpo, aproveitamento: limpo / bruto,
+        custoKgLimpo: bruto * preco / limpo,
+        total: total, rend: rend,
+        custoNovo: rend > 0 ? total / rend : 0,
+        custoAntes: Number(f.custoPorcao) || 0,
+        erro: limpo > bruto ? 'O peso limpo está maior que o bruto — confira a pesagem.'
+            : (u !== 'KG' && !(porc > 0) ? 'Informe quantas ' + (mnPesoPacote(f.nome) ? 'pacotes' : 'unidades/porções') + ' saíram.' : '')
+    };
+}
+
+// Quantas fichas o arquivamento vai mexer — mesma regra do banco: só onde a unidade bate.
+function mnImpacto(f, ing) {
+    var chaveIng = insChave(ing.nome);
+    var outrosProd = mnProds().filter(function(p) {
+        return String(p.id) !== String(f.id) && (p.ingredientes || []).some(function(i) { return insChave(i.nome) === chaveIng; });
+    });
+    var prods = [f].concat(outrosProd);
+    var pratos = {}, pulados = 0;
+    prods.forEach(function(p) {
+        var k1 = insChave(p.nome), k2 = insChave(String(p.nome).replace(/^\s*PROD\s*-\s*/i, ''));
+        var up = mnUnidade(p);
+        (fichasCache || []).forEach(function(c) {
+            if (String(c.id) === String(p.id)) { return; }
+            (c.ingredientes || []).forEach(function(i) {
+                var k = insChave(i.nome);
+                if (k !== k1 && k !== k2) { return; }
+                var ui = String(i.unidade || '').trim().toUpperCase();
+                if (ui === 'PORÇÃO' || ui === 'PORCAO') { ui = 'PO'; }
+                if (!ui || ui === up) { pratos[c.id] = 1; } else { pulados++; }
+            });
+        });
+    });
+    var usamInNatura = (fichasCache || []).filter(function(c) {
+        return (c.ingredientes || []).some(function(i) { return insChave(i.nome) === chaveIng; });
+    }).length;
+    return { outrosProd: outrosProd, pratos: Object.keys(pratos).length, pulados: pulados, usamInNatura: usamInNatura };
+}
+
+function mnCalcular() {
+    var el = document.getElementById('mnResultado');
+    var s = mnSimular();
+    var btn = document.getElementById('mnBtnArquivar');
+    if (!s || s.incompleto) {
+        el.innerHTML = '<div class="mn-impacto" style="margin-top:14px;">Preencha peso bruto, preço e peso limpo para ver o custo novo.</div>';
+        btn.disabled = true;
+        return;
+    }
+    var unid = mnRotuloUnidade(mnFicha);
+    var dif = s.custoAntes > 0 ? (s.custoNovo - s.custoAntes) / s.custoAntes : 0;
+    var html = '<div class="mn-res">' +
+        '<div class="mn-res-box"><span>Aproveitamento</span><b>' + mnPct(s.aproveitamento) + '</b><small>perda de ' + mnFmt(s.bruto - s.limpo, 3) + ' kg</small></div>' +
+        '<div class="mn-res-box"><span>Fator de correção</span><b>' + mnFmt(s.fator, 2) + '</b><small>bruto ÷ limpo</small></div>' +
+        '<div class="mn-res-box"><span>Custo do kg limpo</span><b>' + formatarMoeda(s.custoKgLimpo) + '</b><small>in natura a ' + formatarMoeda(s.preco) + '</small></div>' +
+        '</div>';
+    if (s.rend > 0) {
+        html += '<div class="mn-res" style="grid-template-columns: 1fr;">' +
+            '<div class="mn-res-box mn-res-destaque"><span>Custo novo da ficha PROD</span><b>' + formatarMoeda(s.custoNovo) + ' / ' + unid + '</b>' +
+            '<small>' + (s.custoAntes > 0
+                ? 'antes ' + formatarMoeda(s.custoAntes) + ' · ' + (dif >= 0 ? '+' : '') + mnFmt(dif * 100, 1) + '%'
+                : 'ficha nova') +
+            (s.unidade !== 'KG' && s.porc > 0 ? ' · ' + mnFmt(s.limpo / s.porc * 1000, 0) + ' g por ' + unid : '') +
+            (s.unidade === 'KG' && s.porc > 0 ? ' · ' + mnFmt(s.porc, 0) + ' porções de ' + mnFmt(s.limpo / s.porc * 1000, 0) + ' g' : '') +
+            '</small></div></div>';
+    }
+
+    // fator fora do padrão desta proteína: pede para conferir antes de arquivar
+    var r = mnFicha.novo ? null : mnResumoDe(mnFicha.id);
+    if (r && Number(r.fator_medio) > 0) {
+        var desvio = (s.fator - Number(r.fator_medio)) / Number(r.fator_medio);
+        if (Math.abs(desvio) > 0.10) {
+            html += '<div class="mn-alerta">⚠️ Fator ' + mnFmt(s.fator, 2) + ' está ' + mnFmt(Math.abs(desvio) * 100, 0) + '% ' +
+                (desvio > 0 ? 'acima' : 'abaixo') + ' da média desta proteína (' + mnFmt(r.fator_medio, 2) + ' em ' + r.n +
+                (Number(r.n) === 1 ? ' manipulação' : ' manipulações') + '). ' +
+                (desvio > 0 ? 'Rendeu menos que o normal — confira a pesagem, a limpeza ou a qualidade do lote.' : 'Rendeu mais que o normal — confira se a pesagem do limpo está certa.') +
+                '</div>';
+        }
+    }
+    if (s.erro) { html += '<div class="mn-alerta">' + s.erro + '</div>'; }
+
+    var ing = mnIngredienteAtual();
+    if (ing && !mnFicha.novo) {
+        var imp = mnImpacto(mnFicha, ing);
+        var partes = ['esta ficha PROD'];
+        if (imp.outrosProd.length) { partes.push(imp.outrosProd.length + ' outra' + (imp.outrosProd.length > 1 ? 's fichas PROD' : ' ficha PROD') + ' que usa' + (imp.outrosProd.length > 1 ? 'm' : '') + ' ' + ing.nome); }
+        partes.push(imp.pratos + (imp.pratos === 1 ? ' ficha de prato' : ' fichas de pratos'));
+        html += '<div class="mn-impacto">Ao arquivar, atualiza o preço de <b>' + nfEsc(ing.nome) + '</b> em ' + imp.usamInNatura +
+            (imp.usamInNatura === 1 ? ' ficha' : ' fichas') + ' e recalcula ' + partes.join(', ') + '.' +
+            (imp.pulados ? ' ' + imp.pulados + (imp.pulados === 1 ? ' linha fica' : ' linhas ficam') + ' de fora por usar outra unidade — veja em 🔗 PROD nos pratos.' : '') +
+            '</div>';
+    }
+    el.innerHTML = html;
+    btn.disabled = !!s.erro || !(s.rend > 0);
+}
+
+function mnAvisoMsg(t, erro) {
+    var el = document.getElementById('mnAviso');
+    if (!t) { el.style.display = 'none'; return; }
+    el.style.display = 'block'; el.innerText = t; el.style.color = erro ? '#E85D5D' : '';
+}
+
+function mnArquivar() {
+    var s = mnSimular(), ing = mnIngredienteAtual();
+    if (!s || s.incompleto || s.erro || !ing) { mnCalcular(); return; }
+    var btn = document.getElementById('mnBtnArquivar');
+    btn.disabled = true; btn.innerText = 'Arquivando...';
+    mnAvisoMsg('');
+    var corpo = {
+        ficha_id: mnFicha.novo ? null : mnFicha.id,
+        ficha_nome: mnFicha.nome,
+        unidade_rendimento: mnFicha.unidadeRendimento,
+        ingrediente: ing.nome,
+        data: document.getElementById('mnData').value || nfHojeIso(),
+        peso_bruto: s.bruto, preco_kg: s.preco, peso_limpo: s.limpo,
+        porcoes: s.porc > 0 ? s.porc : null,
+        obs: document.getElementById('mnObs').value.trim(),
+        usuario: (typeof usuarioAtual !== 'undefined' ? usuarioAtual : null)
+    };
+    supabaseRpc('manipulacao_aplicar', { p: corpo }).then(function(r) {
+        var msg = '✅ Arquivado. ' + (r.ficha_nome || mnFicha.nome) + ': ' +
+            (Number(r.custo_antes) > 0 ? formatarMoeda(r.custo_antes) + ' → ' : '') + formatarMoeda(r.custo_depois) + ' por ' + mnRotuloUnidade(mnFicha) +
+            '. Preço do in natura atualizado em ' + r.fichas_insumo + (Number(r.fichas_insumo) === 1 ? ' ficha' : ' fichas') +
+            ' e ' + r.fichas_pratos + (Number(r.fichas_pratos) === 1 ? ' ficha de prato recalculada.' : ' fichas de pratos recalculadas.');
+        mnAvisoMsg(msg);
+        // recarrega as fichas e mantém a mesma proteína escolhida, já com o custo novo
+        var idAtual = r.ficha_id;
+        supabaseGet('fichas_tecnicas', 'select=*&order=nome.asc', function(err, dados) {
+            if (!err && dados) {
+                sincronizarFichasSupabase();
+                var nova = dados.filter(function(d) { return String(d.id) === String(idAtual); })[0];
+                if (nova) {
+                    mnFicha = {
+                        id: nova.id, nome: nova.nome, porcoes: nova.porcoes,
+                        unidadeRendimento: nova.unidade_rendimento || 'porção',
+                        ingredientes: nova.ingredientes || [], custoPorcao: nova.custo_porcao,
+                        fatorFicha: nova.fator_ficha
+                    };
+                }
+            }
+            ['mnBruto', 'mnLimpo', 'mnPorcoes', 'mnObs'].forEach(function(id) { document.getElementById(id).value = ''; });
+            mnPorcoesTocado = false;
+            mnCarregarResumo();
+            mnRenderizarEscolhida();
+            mnCalcular();
+            mnCarregarHistoricoFicha();
+        });
+    }).catch(function(e) {
+        var t = String(e.message || e);
+        try { var j = JSON.parse(t); t = j.message || t; } catch (x) { }
+        mnAvisoMsg('Não deu para arquivar: ' + t, true);
+    }).then(function() { btn.innerText = '📦 Arquivar e atualizar fichas'; mnCalcular(); });
+}
+
+function mnCarregarHistoricoFicha() {
+    var el = document.getElementById('mnHistoricoFicha');
+    if (!mnFicha || mnFicha.novo) { el.innerHTML = '<div class="nf-dica" style="margin:0;">Ainda sem manipulações.</div>'; return; }
+    el.innerHTML = '<div class="nf-dica" style="margin:0;">Carregando...</div>';
+    supabaseGet('manipulacoes', 'select=*&ficha_id=eq.' + encodeURIComponent(mnFicha.id) + '&order=data.desc,id.desc&limit=12', function(err, d) {
+        if (err) { el.innerHTML = '<div class="nf-dica" style="margin:0;">Não consegui carregar o histórico.</div>'; return; }
+        if (!d || !d.length) { el.innerHTML = '<div class="nf-dica" style="margin:0;">Ainda sem manipulações desta proteína. A primeira que você arquivar começa o histórico.</div>'; return; }
+        el.innerHTML = d.map(function(m) {
+            return '<div class="mn-hist"><div><b>' + nfDataBR(m.data, true) + '</b><br><small>' + nfEsc(m.usuario || '') + '</small></div>' +
+                '<div>' + mnFmt(m.peso_bruto, 3) + ' kg → ' + mnFmt(m.peso_limpo, 3) + ' kg' +
+                (Number(m.porcoes) ? ' · ' + mnFmt(m.porcoes, 0) + ' ' + (mnUnidade({ unidadeRendimento: m.unidade_rendimento }) === 'KG' ? 'porções' : 'un') : '') +
+                '<br><small>' + formatarMoeda(m.preco_kg) + '/kg in natura · ' + formatarMoeda(m.custo_kg_limpo) + '/kg limpo' +
+                (m.obs ? ' · ' + nfEsc(m.obs) : '') + '</small></div>' +
+                '<div style="text-align:right;"><b>×' + mnFmt(m.fator, 2) + '</b><br><small>' + mnPct(m.aproveitamento) + '</small></div></div>';
+        }).join('');
+    });
+}
+
+function mnRenderizarResumo() {
+    var el = document.getElementById('mnResumo');
+    if (!mnResumo.length) {
+        el.innerHTML = '<div class="nf-dica" style="margin:0;">Assim que você arquivar as primeiras manipulações, aqui aparece o fator de correção médio de cada proteína, com a faixa mínima e máxima.</div>';
+        return;
+    }
+    el.innerHTML = mnResumo.map(function(r) {
+        return '<div class="mn-hist" style="cursor:pointer;" onclick="mnAbrirPorId(\'' + r.ficha_id + '\')">' +
+            '<div><b>×' + mnFmt(r.fator_medio, 2) + '</b><br><small>' + mnPct(r.aprov_medio) + '</small></div>' +
+            '<div>' + nfEsc(r.ficha_nome) + '<br><small>' + r.n + (Number(r.n) === 1 ? ' manipulação' : ' manipulações') +
+            (Number(r.n) > 1 ? ' · de ' + mnFmt(r.fator_min, 2) + ' a ' + mnFmt(r.fator_max, 2) : '') +
+            ' · último in natura ' + formatarMoeda(r.ultimo_preco) + '/kg</small></div>' +
+            '<div style="text-align:right;"><small>' + nfDataBR(r.ultima, true) + '</small></div></div>';
+    }).join('');
+}
+
+function mnAbrirPorId(id) {
+    var f = mnProds().filter(function(p) { return String(p.id) === String(id); })[0];
+    if (!f) { return; }
+    mnFicha = f;
+    mnPrepararForm();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 // ================= CMV por prato =================
