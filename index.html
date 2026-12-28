@@ -10344,6 +10344,9 @@ function trocarTela(idTela) {
 // ============================================================
 var pedAprendidos = [];          // [{fornecedor, produto, unidade, vezes}]
 var pedAprendidosLidoEm = 0;
+var pedListaFalhou = false;      // o servidor não respondeu na última leitura
+// cópia guardada no aparelho: se o servidor cair, as listas continuam aparecendo
+try { pedAprendidos = JSON.parse(localStorage.getItem('pedAprendidosCopia') || '[]') || []; } catch (e) { pedAprendidos = []; }
 
 function pedNormalizar(t) {
     return String(t == null ? '' : t).toLowerCase()
@@ -10372,7 +10375,13 @@ function pedCarregarAprendidos(forcar, cb) {
     if (!forcar && pedAprendidos.length && agora - pedAprendidosLidoEm < 5 * 60000) { if (cb) { cb(); } return; }
     pedAprendidosLidoEm = agora;
     supabaseGet('fornecedor_produtos', 'select=*&order=vezes.desc', function (err, d) {
-        if (!err && d) { pedAprendidos = d; }
+        pedListaFalhou = !(!err && d);
+        if (!pedListaFalhou) {
+            pedAprendidos = d;
+            try { localStorage.setItem('pedAprendidosCopia', JSON.stringify(d)); } catch (e) { }
+        } else {
+            pedAprendidosLidoEm = 0;   // tenta de novo na próxima vez
+        }
         if (cb) { cb(); }
     });
 }
@@ -10595,7 +10604,7 @@ function criarCaixaFornecedor(obsValor, prazoIso) {
     pedFornecedoresConhecidos().forEach(function (f) {
         var o = document.createElement('option');
         o.value = f.nome;
-        if (f.produtos) { o.label = f.produtos + (f.produtos === 1 ? ' produto' : ' produtos'); }
+        if (f.produtos) { o.label = '✅ TEM LISTA · ' + f.produtos + (f.produtos === 1 ? ' produto' : ' produtos'); }
         datalist.appendChild(o);
     });
 
@@ -10655,7 +10664,7 @@ function criarCaixaFornecedor(obsValor, prazoIso) {
         pedFornecedoresConhecidos().forEach(function (f) {
             var o = document.createElement('option');
             o.value = f.nome;
-            if (f.produtos) { o.label = f.produtos + (f.produtos === 1 ? ' produto' : ' produtos'); }
+            if (f.produtos) { o.label = '✅ TEM LISTA · ' + f.produtos + (f.produtos === 1 ? ' produto' : ' produtos'); }
             datalist.appendChild(o);
         });
         // não redesenha por cima de uma correção que a pessoa está digitando
@@ -10731,7 +10740,9 @@ function pedDesenharProdutos(painel, nomeDigitado, forcar) {
             var temLista = pedFornecedoresConhecidos().filter(function (f) { return f.produtos > 0; }).slice(0, 8);
             var vazio = document.createElement('div');
             vazio.className = 'ped-vazio';
-            vazio.innerHTML = 'Ainda não conheço os produtos de <b>' + escHtmlSeguro(nomeDigitado) +
+            vazio.innerHTML = pedListaFalhou
+                ? '⚠️ <b>O servidor não respondeu</b>, por isso a lista não carregou. Não confirme o pedido agora: mande direto ao fornecedor e lance depois.'
+                : 'Ainda não conheço os produtos de <b>' + escHtmlSeguro(nomeDigitado) +
                 '</b>. Escreva o pedido no campo abaixo (ex.: <i>- 3 Cx - MOLHO SHOYU</i>) que eu guardo para a próxima vez' +
                 ', ou vá cadastrando pelo botão aqui embaixo.' +
                 (temLista.length ? '<br><br>Já tenho lista pronta de: ' +
