@@ -10493,6 +10493,36 @@ function pedProdutosDoFornecedor(nome) {
     return saida;
 }
 
+// Grupo da checklist de Fornecedores ("FORNECEDOR DE CARNES") → setor do app com a lista
+// de produtos daquele tipo ("Carnes e Aves"). Essa lista serve de cardápio quando o
+// fornecedor ainda não tem produtos gravados: o que for pedido fica guardado como dele.
+function pedSetorDoGrupo(nomeGrupo) {
+    var g = ' ' + pedNormalizar(nomeGrupo) + ' ';
+    if (!pedNormalizar(nomeGrupo)) { return null; }
+    var regras = [[' limpeza', 'limpeza'], [' descartave', 'limpeza'], [' carne', 'carnes'],
+                  [' peixe', 'peixes'], [' frutos do mar', 'peixes'], [' hortifrut', 'hortifruti'],
+                  [' bebida', 'bebidas'], [' nao perecive', 'naopereciveis']];
+    for (var i = 0; i < regras.length; i++) {
+        if (g.indexOf(regras[i][0]) >= 0) {
+            for (var j = 0; j < setores.length; j++) { if (setores[j].id === regras[i][1]) { return setores[j]; } }
+        }
+    }
+    return null;
+}
+
+function pedProdutosDoGrupo(setor) {
+    if (!setor) { return []; }
+    var vistos = {}, saida = [];
+    (setor.produtos || []).forEach(function (p) {
+        var ch = pedNormalizar(p.nome);
+        if (!ch || vistos[ch]) { return; }
+        vistos[ch] = true;
+        saida.push({ produto: p.nome, unidades: setor.unidades || [], unidade: '', icone: p.icone || '', doGrupo: true });
+    });
+    saida.sort(function (a, b) { return a.produto.localeCompare(b.produto, 'pt-BR'); });
+    return saida;
+}
+
 // ---------- corrigir a lista de produtos do fornecedor ----------
 // Grava uma linha em fornecedor_produtos. Os produtos que já vêm de fábrica no app
 // não podem ser alterados lá dentro, então a correção é guardada aqui por cima:
@@ -10601,6 +10631,8 @@ function criarCaixaFornecedor(obsValor, prazoIso) {
 
     var painel = document.createElement('div');
     painel.className = 'fornecedor-caixa-produtos';
+    // de qual grupo da checklist é este pedido (ex.: FORNECEDOR DE CARNES)
+    painel.setAttribute('data-ped-grupo', (typeof produtoSendoEditado !== 'undefined' && produtoSendoEditado) || '');
 
     // input cobre a digitação; change/blur cobrem a escolha pelo menu de sugestão
     nomeInput.oninput = function () { pedDesenharProdutos(painel, nomeInput.value); };
@@ -10714,11 +10746,28 @@ function pedDesenharProdutos(painel, nomeDigitado, forcar) {
 
     // Se o fornecedor não mudou, não redesenha. Sem isso, sair do campo do nome
     // (o que acontece ao tocar num produto) apagaria a edição em andamento.
-    var assinatura = pedNormalizar(nomeDigitado);
+    var base = pedNormalizar(nomeDigitado);
+    if (painel.getAttribute('data-ped-base') !== base) { painel.setAttribute('data-ped-todos', '0'); }
+    painel.setAttribute('data-ped-base', base);
+    var verTodos = painel.getAttribute('data-ped-todos') === '1';
+    var assinatura = base + (verTodos ? '|todos' : '');
     if (!forcar && painel.getAttribute('data-ped-forn') === assinatura && painel.children.length) { return; }
     painel.setAttribute('data-ped-forn', assinatura);
 
     var itens = pedProdutosDoFornecedor(nomeDigitado);
+
+    // a lista do grupo (ex.: os produtos de Carnes e Aves) completa o que o fornecedor ainda não tem
+    var setorGrupo = pedSetorDoGrupo(painel.getAttribute('data-ped-grupo'));
+    var extras = [], soDoGrupo = false;
+    if (setorGrupo) {
+        var jaTem = {};
+        itens.forEach(function (i) { jaTem[pedNormalizar(i.produto)] = true; });
+        extras = pedProdutosDoGrupo(setorGrupo).filter(function (c) {
+            return !jaTem[pedNormalizar(c.produto)] && !pedEstaOculto(nomeFornecedor, c.produto);
+        });
+    }
+    if (!itens.length && extras.length && base) { itens = extras; extras = []; soDoGrupo = true; }
+    else if (verTodos && extras.length) { itens = itens.concat(extras); extras = []; }
     var antigos = {};
     painel.querySelectorAll('.ped-linha').forEach(function (l) {
         var q = l.querySelector('.ped-qtd').value, u = l.querySelector('.ped-un').value;
@@ -10755,7 +10804,10 @@ function pedDesenharProdutos(painel, nomeDigitado, forcar) {
     }
 
     var canonico = pedAcharFornecedor(nomeDigitado);
-    var titulo = (canonico && pedNormalizar(canonico) !== pedNormalizar(nomeDigitado))
+    var titulo = soDoGrupo
+        ? 'Ainda não conheço os produtos de <b>' + escHtmlSeguro(nomeDigitado) + '</b>. Mostrando os ' + itens.length +
+          ' de <b>' + escHtmlSeguro(setorGrupo.nome) + '</b> — o que você pedir fica guardado para ele.'
+        : (canonico && pedNormalizar(canonico) !== pedNormalizar(nomeDigitado))
         ? itens.length + ' produtos de <b>' + escHtmlSeguro(canonico) + '</b>'
         : itens.length + (itens.length === 1 ? ' produto deste fornecedor' : ' produtos deste fornecedor');
     var cab = document.createElement('div');
@@ -10842,6 +10894,18 @@ function pedDesenharProdutos(painel, nomeDigitado, forcar) {
         });
     };
     painel.appendChild(addBtn);
+
+    if (extras.length) {
+        var maisBtn = document.createElement('button');
+        maisBtn.type = 'button';
+        maisBtn.className = 'ped-add';
+        maisBtn.innerText = '+ Ver os outros ' + extras.length + ' produtos de ' + setorGrupo.nome;
+        maisBtn.onclick = function () {
+            painel.setAttribute('data-ped-todos', '1');
+            pedDesenharProdutos(painel, nomeDigitado, true);
+        };
+        painel.appendChild(maisBtn);
+    }
 
     if (busca) {
         busca.oninput = function () {
