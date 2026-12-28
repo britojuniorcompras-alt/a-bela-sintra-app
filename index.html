@@ -2300,7 +2300,33 @@ var SUPABASE_URL = "https://kfgcqshhltemsochafid.supabase.co";
 var SUPABASE_KEY = "sb_publishable_-t8ynneFzBs_Xw3oEWenzA_APQqzOa-";
 var supabaseOnline = true; // vira false se alguma chamada falhar, pra avisar o usuário
 
-// ---- Fila de reenvio: guarda ações que falharam por falta de rede, pra tentar de novo quando a internet voltar ----
+// ---- Fila de reenvio: guarda o que não foi salvo (sem internet OU servidor fora) e envia depois ----
+// Falha passageira = vale a pena tentar de novo. Erro 400/401/409 etc. não muda com repetição.
+function falhaPassageira(err) {
+    if (!err) { return false; }
+    var s = String(err.message || '').match(/^status (\d+)/);
+    if (!s) { return true; }                       // nem chegou resposta
+    var n = Number(s[1]);
+    return n >= 500 || n === 408 || n === 429;     // servidor fora ou sobrecarregado
+}
+
+// Depois de gravar direto com sucesso, o que ficou velho na fila não pode passar por cima.
+function filaDescartarSuperados(metodo, tabela, alvo, registro) {
+    var fila = lerFilaReenvioSegura();
+    if (!fila.length) { return; }
+    var nova = fila.filter(function (a) {
+        if (a.tabela !== tabela) { return true; }
+        if (metodo === 'UPSERT') { return !(a.metodo === 'POST' && a.registro && registro && a.registro.id !== undefined && a.registro.id === registro.id); }
+        if (metodo === 'DELETE') { return !(alvo && ((a.metodo === 'PATCH' && a.filtroQuery === alvo) || (a.metodo === 'POST' && a.registro && alvo === 'id=eq.' + encodeURIComponent(a.registro.id)))); }
+        if (metodo === 'PATCH' && a.metodo === 'PATCH' && a.filtroQuery === alvo) {
+            Object.keys(registro || {}).forEach(function (k) { delete a.registro[k]; });
+            return Object.keys(a.registro).length > 0;
+        }
+        return true;
+    });
+    salvarFilaReenvioSegura(nova);
+}
+
 function lerFilaReenvioSegura() {
     try {
         var dados = localStorage.getItem('filaReenvioABS');
@@ -2314,91 +2340,66 @@ function salvarFilaReenvioSegura(fila) {
 
 function adicionarNaFilaReenvio(acao) {
     var fila = lerFilaReenvioSegura();
+    acao.uid = Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+    // gravação repetida do mesmo registro: fica só a mais nova
+    if (acao.prefer && acao.prefer.indexOf('merge-duplicates') >= 0 && acao.registro && acao.registro.id !== undefined) {
+        fila = fila.filter(function (a) { return !(a.tabela === acao.tabela && a.metodo === 'POST' && a.registro && a.registro.id === acao.registro.id); });
+    }
     fila.push(acao);
     salvarFilaReenvioSegura(fila);
     atualizarAvisoOffline();
 }
 
+var filaEnviandoDesde = 0;
+
 function processarFilaReenvio() {
+    if (filaEnviandoDesde && Date.now() - filaEnviandoDesde < 90000) { return; }   // já tem um envio em andamento
     var fila = lerFilaReenvioSegura();
     if (fila.length === 0) { return; }
+    if (fila.some(function (a) { return !a.uid; })) {
+        fila.forEach(function (a, n) { if (!a.uid) { a.uid = 'antigo_' + Date.now() + '_' + n; } });
+        salvarFilaReenvioSegura(fila);
+    }
+    var item = fila[0];
 
-    var restante = fila.slice();
-    var proximaTentativa = restante.shift();
-    if (!proximaTentativa) { return; }
-
-    // Proteção: um POST na fila só é válido se o item ainda existe localmente e ainda
-    // está marcado como "não confirmado" — senão é um reenvio antigo/travado de um item
-    // que o usuário já resolveu (ex: marcou "Chegou"/"Sanado"), e reenviar recriaria algo
-    // que a pessoa já removeu de propósito.
-    if (proximaTentativa.metodo === 'POST') {
-        var idPendente = proximaTentativa.registro && proximaTentativa.registro.id;
-        var listaLocal = proximaTentativa.tabela === 'fornecedores_pendentes' ? pendentesFornecedor
-            : proximaTentativa.tabela === 'manutencao_problemas' ? problemasAtuais
-            : null;
-        if (listaLocal) {
-            var aindaValido = listaLocal.some(function(item) { return item.id === idPendente && item.aindaSincronizando; });
-            if (!aindaValido) {
-                console.warn('Reenvio descartado: item já não está mais pendente localmente (foi resolvido ou removido):', proximaTentativa);
-                salvarFilaReenvioSegura(restante);
-                atualizarAvisoOffline();
-                if (restante.length > 0) { processarFilaReenvio(); }
-                return;
-            }
-        }
+    // tira só este item, sem perder o que entrou na fila enquanto ele era enviado
+    function concluir() {
+        salvarFilaReenvioSegura(lerFilaReenvioSegura().filter(function (a) { return a.uid !== item.uid; }));
+        filaEnviandoDesde = 0;
+        atualizarAvisoOffline();
+        if (lerFilaReenvioSegura().length > 0) { processarFilaReenvio(); }
     }
 
-    function aposEnvio(err) {
-        if (err) {
-            var ehErroDoServidor = err.message && err.message.indexOf('status') === 0;
-            proximaTentativa.tentativas = (proximaTentativa.tentativas || 0) + 1;
-
-            // Erro do servidor (400/403/etc) nunca vai passar por repetição, e depois de muitas
-            // tentativas de rede o item também é descartado — senão ele trava a fila inteira
-            // e nada mais depois dele sincroniza.
-            if (ehErroDoServidor || proximaTentativa.tentativas >= 10) {
-                console.warn('Ação descartada da fila após falha definitiva:', proximaTentativa, err);
-                salvarFilaReenvioSegura(restante);
-                atualizarAvisoOffline();
-                if (restante.length > 0) { processarFilaReenvio(); }
-                return;
-            }
-
-            // Falha de rede: mantém na fila (com o contador atualizado) pra tentar de novo depois
-            var filaAtual = [proximaTentativa].concat(restante);
-            salvarFilaReenvioSegura(filaAtual);
+    // Proteção: um POST de pendência só vale se o item ainda existe aqui e não foi confirmado —
+    // senão recriaria algo que a pessoa já resolveu ("Chegou"/"Sanado").
+    if (item.metodo === 'POST') {
+        var idPendente = item.registro && item.registro.id;
+        var listaLocal = item.tabela === 'fornecedores_pendentes' ? pendentesFornecedor
+            : item.tabela === 'manutencao_problemas' ? problemasAtuais
+            : null;
+        if (listaLocal && !listaLocal.some(function (p) { return p.id === idPendente && p.aindaSincronizando; })) {
+            concluir();
             return;
         }
-        salvarFilaReenvioSegura(restante);
-        atualizarAvisoOffline();
-        // continua tentando o próximo item da fila, se houver
-        if (restante.length > 0) { processarFilaReenvio(); }
     }
 
-    if (proximaTentativa.metodo === 'POST') {
-        fetch(SUPABASE_URL + "/rest/v1/" + proximaTentativa.tabela, {
-            method: "POST",
-            headers: supabaseHeaders({ "Prefer": proximaTentativa.prefer || "return=representation" }),
-            body: JSON.stringify(proximaTentativa.registro)
-        }).then(function(r) { if (!r.ok) throw new Error("status " + r.status); return r.json(); })
-          .then(function() { aposEnvio(null); })
-          .catch(function(err) { aposEnvio(err); });
-    } else if (proximaTentativa.metodo === 'PATCH') {
-        fetch(SUPABASE_URL + "/rest/v1/" + proximaTentativa.tabela + "?" + proximaTentativa.filtroQuery, {
-            method: "PATCH",
-            headers: supabaseHeaders({ "Prefer": "return=representation" }),
-            body: JSON.stringify(proximaTentativa.registro)
-        }).then(function(r) { if (!r.ok) throw new Error("status " + r.status); return r.json(); })
-          .then(function() { aposEnvio(null); })
-          .catch(function(err) { aposEnvio(err); });
-    } else if (proximaTentativa.metodo === 'DELETE') {
-        fetch(SUPABASE_URL + "/rest/v1/" + proximaTentativa.tabela + "?" + proximaTentativa.filtroQuery, {
-            method: "DELETE",
-            headers: supabaseHeaders()
-        }).then(function(r) { if (!r.ok) throw new Error("status " + r.status); })
-          .then(function() { aposEnvio(null); })
-          .catch(function(err) { aposEnvio(err); });
-    }
+    filaEnviandoDesde = Date.now();
+    var url = SUPABASE_URL + '/rest/v1/' + item.tabela + (item.metodo === 'POST' ? '' : '?' + item.filtroQuery);
+    var opcoes = { method: item.metodo, headers: supabaseHeaders({ 'Prefer': item.prefer || 'return=minimal' }) };
+    if (item.metodo !== 'DELETE') { opcoes.body = JSON.stringify(item.registro); }
+
+    fetch(url, opcoes)
+        .then(function (r) { if (!r.ok) { throw new Error('status ' + r.status); } supabaseOnline = true; concluir(); })
+        .catch(function (err) {
+            if (falhaPassageira(err)) {             // continua guardado e tenta de novo depois
+                supabaseOnline = false;
+                filaEnviandoDesde = 0;
+                atualizarAvisoOffline();
+                return;
+            }
+            console.warn('Ação descartada da fila (o servidor recusou):', item, err);
+            concluir();
+        });
 }
 
 function atualizarAvisoOffline() {
@@ -2410,8 +2411,8 @@ function atualizarAvisoOffline() {
     if (semRede) {
         aviso.style.display = 'flex';
         aviso.innerText = fila.length > 0
-            ? '📡 Sem conexão — ' + fila.length + (fila.length === 1 ? ' ação salva' : ' ações salvas') + ' aguardando internet'
-            : '📡 Sem conexão — trabalhando localmente';
+            ? '📡 ' + (navigator.onLine ? 'Servidor fora' : 'Sem internet') + ' — ' + fila.length + (fila.length === 1 ? ' lançamento guardado' : ' lançamentos guardados') + ' neste aparelho, envio sozinho quando voltar'
+            : '📡 ' + (navigator.onLine ? 'Servidor não respondeu' : 'Sem internet') + ' — trabalhando no aparelho';
     } else if (fila.length > 0) {
         aviso.style.display = 'flex';
         aviso.innerText = '🔄 Sincronizando ' + fila.length + (fila.length === 1 ? ' ação pendente...' : ' ações pendentes...');
@@ -2447,8 +2448,8 @@ function supabasePost(tabela, registro, callback) {
       .then(function(data) { supabaseOnline = true; atualizarAvisoOffline(); if (callback) callback(null, data); })
       .catch(function(err) {
           supabaseOnline = false;
-          // só reenfileira erros de rede de verdade (ex: "Failed to fetch"), não erros que o servidor respondeu de propósito (400, 403 etc)
-          if (err && err.message && err.message.indexOf('status') !== 0) {
+          // sem internet ou servidor fora: guarda pra enviar depois (400, 403 etc não)
+          if (falhaPassageira(err)) {
               adicionarNaFilaReenvio({ metodo: 'POST', tabela: tabela, registro: registro });
           }
           if (callback) callback(err, null);
@@ -2459,10 +2460,10 @@ function supabaseDelete(tabela, filtroQuery, callback) {
     fetch(SUPABASE_URL + "/rest/v1/" + tabela + "?" + filtroQuery, {
         method: "DELETE",
         headers: supabaseHeaders()
-    }).then(function(r) { if (!r.ok) throw new Error("status " + r.status); supabaseOnline = true; atualizarAvisoOffline(); if (callback) callback(null); })
+    }).then(function(r) { if (!r.ok) throw new Error("status " + r.status); supabaseOnline = true; filaDescartarSuperados('DELETE', tabela, filtroQuery); atualizarAvisoOffline(); if (callback) callback(null); })
       .catch(function(err) {
           supabaseOnline = false;
-          if (err && err.message && err.message.indexOf('status') !== 0) {
+          if (falhaPassageira(err)) {
               adicionarNaFilaReenvio({ metodo: 'DELETE', tabela: tabela, filtroQuery: filtroQuery });
           }
           if (callback) callback(err);
@@ -2475,10 +2476,10 @@ function supabasePatch(tabela, filtroQuery, registro, callback) {
         headers: supabaseHeaders({ "Prefer": "return=representation" }),
         body: JSON.stringify(registro)
     }).then(function(r) { if (!r.ok) throw new Error("status " + r.status); return r.json(); })
-      .then(function(data) { supabaseOnline = true; atualizarAvisoOffline(); if (callback) callback(null, data); })
+      .then(function(data) { supabaseOnline = true; filaDescartarSuperados('PATCH', tabela, filtroQuery, registro); atualizarAvisoOffline(); if (callback) callback(null, data); })
       .catch(function(err) {
           supabaseOnline = false;
-          if (err && err.message && err.message.indexOf('status') !== 0) {
+          if (falhaPassageira(err)) {
               adicionarNaFilaReenvio({ metodo: 'PATCH', tabela: tabela, filtroQuery: filtroQuery, registro: registro });
           }
           if (callback) callback(err, null);
@@ -3781,8 +3782,12 @@ function checklistUpsert(registro, callback) {
         headers: supabaseHeaders({ 'Prefer': 'resolution=merge-duplicates,return=representation' }),
         body: JSON.stringify(registro)
     }).then(function (r) { if (!r.ok) { throw new Error('status ' + r.status); } return r.json(); })
-      .then(function (d) { supabaseOnline = true; atualizarAvisoOffline(); if (callback) { callback(null, d); } })
-      .catch(function (e) { supabaseOnline = false; if (callback) { callback(e, null); } });
+      .then(function (d) { supabaseOnline = true; filaDescartarSuperados('UPSERT', 'checklist_historico', null, registro); atualizarAvisoOffline(); if (callback) { callback(null, d); } })
+      .catch(function (e) {
+          supabaseOnline = false;
+          if (falhaPassageira(e)) { adicionarNaFilaReenvio({ metodo: 'POST', tabela: 'checklist_historico', registro: registro, prefer: 'resolution=merge-duplicates,return=minimal' }); }
+          if (callback) { callback(e, null); }
+      });
 }
 
 // ---------- abertura e sincronização ----------
@@ -19875,8 +19880,12 @@ function trGravar(tabela, registro, cb) {
         headers: supabaseHeaders({ 'Prefer': 'resolution=merge-duplicates,return=representation' }),
         body: JSON.stringify(registro)
     }).then(function (r) { if (!r.ok) { throw new Error('status ' + r.status); } return r.json(); })
-      .then(function (d) { supabaseOnline = true; if (cb) { cb(null, d); } })
-      .catch(function (e) { supabaseOnline = false; if (cb) { cb(e); } });
+      .then(function (d) { supabaseOnline = true; filaDescartarSuperados('UPSERT', tabela, null, registro); if (cb) { cb(null, d); } })
+      .catch(function (e) {
+          supabaseOnline = false;
+          if (falhaPassageira(e)) { adicionarNaFilaReenvio({ metodo: 'POST', tabela: tabela, registro: registro, prefer: 'resolution=merge-duplicates,return=minimal' }); }
+          if (cb) { cb(e); }
+      });
 }
 
 // Catálogo: guarda o último preço de cada produto para a próxima requisição
@@ -20126,7 +20135,7 @@ function cfEnviarServidor(mes) {
     }).catch(function(err) {
         supabaseOnline = false;
         // sem internet fica guardado no aparelho e vai na próxima vez que abrir a tela
-        if (err && err.message && err.message.indexOf('status') !== 0) {
+        if (falhaPassageira(err)) {
             adicionarNaFilaReenvio({ metodo: 'POST', tabela: 'confronto_mes', registro: corpo, prefer: 'resolution=merge-duplicates,return=minimal' });
         }
     });
