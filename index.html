@@ -945,6 +945,7 @@
     .nf-bonificada.ativo button { border: none; border-radius: 14px; background: linear-gradient(160deg, #7FD6A6, #7FD6A699); color: #1B1420; font-size: 15px; letter-spacing: 0.5px; }
     .nf-bonificada-dica { margin-top: 6px; font-family: 'Inter', sans-serif; font-size: 11.5px; line-height: 1.45; color: var(--text-dim); text-align: center; }
 </style>
+<style>#criar-screen.active{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;min-height:100dvh;padding:24px;box-sizing:border-box}</style>
 </head>
 <body>
 
@@ -956,13 +957,30 @@
         <label style="display:block; font-family:'Inter',sans-serif; font-size:12.5px; color:var(--text-dim); margin-bottom:8px;">Quem é você?</label>
         <div id="loginNomesContainer" style="display:flex; flex-direction:column; gap:8px; margin-bottom:18px;"></div>
 
-        <label style="display:block; font-family:'Inter',sans-serif; font-size:12.5px; color:var(--text-dim); margin-bottom:8px;">Sua senha</label>
-        <input type="password" id="loginPinInput" inputmode="numeric" maxlength="8" placeholder="••••" style="width:100%; box-sizing:border-box; padding:14px 16px; border:none; border-radius:16px; background:var(--surface); color:var(--text); font-family:'Inter',sans-serif; font-size:18px; letter-spacing:4px; text-align:center; outline:none;">
+        <form onsubmit="tentarLogin(); return false;" style="margin:0;">
+        <div style="display:flex; justify-content:space-between; align-items:baseline; gap:10px;">
+            <label for="loginPinInput" id="loginSenhaRotulo" style="display:block; font-family:'Inter',sans-serif; font-size:13px; color:var(--text-dim); margin-bottom:8px;">Sua senha</label>
+            <button type="button" onclick="loginVerSenha(this)" style="border:none; background:transparent; color:var(--accent-light); font-family:'Inter',sans-serif; font-size:13px; font-weight:600; padding:8px 0 8px 10px; cursor:pointer;">Mostrar</button>
+        </div>
+        <input type="password" id="loginPinInput" readonly ontouchstart="this.readOnly=false" onmousedown="this.readOnly=false" onfocus="this.readOnly=false" maxlength="72" autocomplete="off" autocapitalize="none" spellcheck="false" style="width:100%; box-sizing:border-box; padding:14px 16px; border:none; border-radius:16px; background:var(--surface); color:var(--text); font-family:'Inter',sans-serif; font-size:18px; text-align:center;">
+        <div id="loginErro" role="alert" style="display:none; margin-top:12px; font-family:'Inter',sans-serif; font-size:14px; line-height:1.4; color:#FF8A7D; text-align:center;"></div>
 
-        <div id="loginErro" style="display:none; margin-top:10px; font-family:'Inter',sans-serif; font-size:12.5px; color:#E4483A; text-align:center;"></div>
-
-        <button type="button" onclick="tentarLogin()" style="width:100%; box-sizing:border-box; margin-top:18px; padding:15px; border:none; border-radius:18px; background:var(--accent); color:#1B1420; font-family:'Inter',sans-serif; font-size:15px; font-weight:700; cursor:pointer;">Entrar</button>
+        <button type="submit" id="loginBotao" style="width:100%; box-sizing:border-box; margin-top:18px; padding:15px; border:none; border-radius:18px; background:var(--accent); color:#1B1420; font-family:'Inter',sans-serif; font-size:15px; font-weight:700; cursor:pointer;">Entrar</button>
+        <p style="font-family:'Inter',sans-serif; font-size:13px; color:var(--text-dim); line-height:1.5; text-align:center; margin:16px 0 0;">Primeira vez ou esqueceu a senha? Peça o seu link ao gerente.</p>
+        </form>
     </div>
+</div>
+
+<div id="criar-screen" class="screen">
+    <div style="font-family:'Space Grotesk',sans-serif; font-size:26px; font-weight:700; color:var(--text); text-align:center; margin-bottom:8px;" id="criarOla"></div>
+    <div style="font-family:'Inter',sans-serif; font-size:16px; color:var(--text-dim); text-align:center; margin-bottom:26px;">Escolha a senha que você vai usar neste app.</div>
+    <form onsubmit="criarSalvar(); return false;" autocomplete="off" style="width:100%; max-width:340px; margin:0;">
+        <input type="text" id="criarSenha" name="nova-palavra-abs" aria-label="Sua senha nova" oninput="criarContar()" maxlength="72" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Digite aqui" style="width:100%; box-sizing:border-box; padding:18px 16px; border:2px solid var(--accent); border-radius:16px; background:var(--surface); color:var(--text); font-family:'Inter',sans-serif; font-size:20px; text-align:center;">
+        <div id="criarDica" aria-live="polite" style="font-family:'Inter',sans-serif; font-size:14px; text-align:center; margin-top:10px;"></div>
+        <div id="criarErro" role="alert" style="display:none; margin-top:12px; font-family:'Inter',sans-serif; font-size:15px; line-height:1.4; color:#FF8A7D; text-align:center;"></div>
+        <button type="submit" id="criarBotao" style="width:100%; box-sizing:border-box; margin-top:18px; padding:17px; border:none; border-radius:18px; background:var(--accent); color:#1B1420; font-family:'Inter',sans-serif; font-size:16px; font-weight:700; cursor:pointer;">Salvar e entrar</button>
+        <button type="button" onclick="criarDesistir()" style="width:100%; box-sizing:border-box; margin-top:8px; padding:14px; border:none; background:transparent; box-shadow:none; color:var(--text-dim); font-family:'Inter',sans-serif; font-size:14px; cursor:pointer;">Já tenho senha</button>
+    </form>
 </div>
 
 <div id="dashboard-screen" class="screen">
@@ -1154,8 +1172,31 @@
             <span id="usuarioNomeAtual"></span>
         </div>
         <p style="font-family:'Inter',sans-serif; font-size:13px; color:var(--text-dim); line-height:1.5; margin-top:4px;">Pra usar o app como outra pessoa, saia e entre com o nome e a senha dela.</p>
+        <button type="button" id="btnEquipe" onclick="equipeAbrir()" style="display:none; width:100%; box-sizing:border-box; margin-top:18px; padding:14px; border:none; border-radius:16px; background:var(--surface-2); color:var(--text); font-family:'Inter',sans-serif; font-weight:600; font-size:14px; cursor:pointer;">👥 Equipe e senhas</button>
         <button type="button" onclick="trocarTela('temas-screen'); renderTemas();" style="width:100%; box-sizing:border-box; margin-top:18px; padding:14px; border:none; border-radius:16px; background:var(--surface-2); color:var(--text); font-family:'Inter',sans-serif; font-weight:600; font-size:14px; cursor:pointer;">🎨 Aparência / Temas</button>
         <button type="button" onclick="fazerLogout()" style="width:100%; box-sizing:border-box; margin-top:10px; padding:14px; border:none; border-radius:16px; background:transparent; color:#E4483A; font-family:'Inter',sans-serif; font-weight:600; font-size:14px; cursor:pointer;">Sair</button>
+    </div>
+</div>
+
+<div id="equipe-screen" class="screen">
+    <div class="screen-header">
+        <button class="back-btn" onclick="trocarTela('usuario-screen')">←</button>
+        <h2>Equipe e senhas</h2>
+    </div>
+    <div style="max-width:480px; margin:0 auto; padding:16px 20px 40px; box-sizing:border-box;">
+        <p style="font-family:'Inter',sans-serif; font-size:14px; color:var(--text-dim); line-height:1.5; margin:0 0 16px;">Toque em "Criar link de acesso" e mande para a pessoa pelo WhatsApp. Ela abre o link e só escolhe a senha.</p>
+        <div id="equipeCodigo" style="display:none; background:var(--surface-2); border-radius:18px; padding:18px; margin-bottom:16px; text-align:center;">
+            <div id="equipeCodigoNome" style="font-family:'Inter',sans-serif; font-size:14px; color:var(--text-dim);"></div>
+            <a id="equipeZap" target="_blank" rel="noopener" style="display:block; margin-top:12px; padding:15px; border-radius:14px; background:#25D366; color:#0B2B16; font-family:'Inter',sans-serif; font-size:15px; font-weight:700; text-decoration:none;">Mandar pelo WhatsApp</a>
+            <button type="button" id="equipeCopiar" class="unit-btn" style="width:100%; margin-top:8px;">Copiar o link</button>
+        </div>
+        <div id="equipeMsg" role="alert" style="display:none; margin-bottom:14px; font-family:'Inter',sans-serif; font-size:14px; color:#FF8A7D;"></div>
+        <div id="equipeLista" style="font-family:'Inter',sans-serif; font-size:14px; color:var(--text-dim);"></div>
+        <label for="equipeNovo" style="display:block; font-family:'Inter',sans-serif; font-size:13px; color:var(--text-dim); margin-bottom:8px; margin-top:18px;">Incluir pessoa na equipe</label>
+        <div style="display:flex; gap:8px;">
+            <input type="text" id="equipeNovo" maxlength="40" placeholder="Nome" style="flex:1; min-width:0; box-sizing:border-box; padding:13px 16px; border:none; border-radius:14px; background:var(--surface); color:var(--text); font-family:'Inter',sans-serif; font-size:16px;">
+            <button type="button" onclick="equipeIncluir()" style="padding:13px 18px; border:none; border-radius:14px; background:var(--accent); color:#1B1420; font-family:'Inter',sans-serif; font-weight:700; font-size:14px; cursor:pointer;">Incluir</button>
+        </div>
     </div>
 </div>
 
@@ -2300,6 +2341,95 @@ var SUPABASE_URL = "https://kfgcqshhltemsochafid.supabase.co";
 var SUPABASE_KEY = "sb_publishable_-t8ynneFzBs_Xw3oEWenzA_APQqzOa-";
 var supabaseOnline = true; // vira false se alguma chamada falhar, pra avisar o usuário
 
+// ============================================================
+// LOGIN DE VERDADE — cada pessoa tem a própria senha, conferida no servidor.
+// Todo pedido ao banco sai daqui com o passe da pessoa que entrou.
+// ============================================================
+var SESSAO_CHAVE = 'comprasSessaoABS';
+var fetchOriginal = window.fetch.bind(window);
+var sessaoRenovando = null;
+
+function sessaoLer() {
+    try { var x = JSON.parse(localStorage.getItem(SESSAO_CHAVE) || 'null'); return x && x.passe && x.renova ? x : null; } catch (e) { return null; }
+}
+function sessaoGuardar(d) {
+    localStorage.setItem(SESSAO_CHAVE, JSON.stringify({ passe: d.access_token, renova: d.refresh_token, ate: Date.now() + (Number(d.expires_in) || 3600) * 1000 }));
+}
+function sessaoApagar() { try { localStorage.removeItem(SESSAO_CHAVE); } catch (e) { } }
+
+function sessaoPedir(tipo, corpo) {
+    return fetchOriginal(SUPABASE_URL + '/auth/v1/token?grant_type=' + tipo, {
+        method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo)
+    });
+}
+
+// Renova o passe. Uma renovação por vez, mesmo com o app aberto em duas janelas.
+// Sem internet: dá erro e o que estava sendo gravado vai para a fila. Recusado pelo servidor: pede para entrar de novo.
+function sessaoRenovar(passeVelho) {
+    if (sessaoRenovando) { return sessaoRenovando; }
+    var faz = function () {
+        var s = sessaoLer();
+        if (!s) { return Promise.reject(new TypeError('sem sessao')); }
+        if (s.passe !== passeVelho && s.ate - Date.now() > 60000) { return Promise.resolve(s.passe); }  // outra janela já renovou
+        return sessaoPedir('refresh_token', { refresh_token: s.renova }).then(function (r) {
+            if (r.ok) { return r.json().then(function (d) { sessaoGuardar(d); return d.access_token; }); }
+            if (r.status === 400 || r.status === 401 || r.status === 403) { sessaoApagar(); sessaoVoltarAoLogin(); }
+            throw new TypeError('sessao ' + r.status);
+        });
+    };
+    var p = navigator.locks && navigator.locks.request ? navigator.locks.request('comprasSessao', faz) : faz();
+    sessaoRenovando = p.then(function (t) { sessaoRenovando = null; return t; }, function (e) { sessaoRenovando = null; throw e; });
+    return sessaoRenovando;
+}
+
+function sessaoVoltarAoLogin() {
+    try { localStorage.removeItem('logadoABS'); } catch (e) { }
+    if (typeof appIniciado !== 'undefined' && appIniciado) {
+        montarTelaLogin();
+        loginAviso('Sua entrada venceu. Entre de novo. O que estava pendente continua guardado.');
+        trocarTela('login-screen');
+    }
+}
+
+window.fetch = function (url, op) {
+    if (typeof url !== 'string' || url.indexOf(SUPABASE_URL + '/') !== 0) { return fetchOriginal(url, op); }
+    op = op || {};
+    var s = sessaoLer();
+    if (!s) {
+        // ninguém entrou: leitura espera (a página recarrega ao entrar); gravação vai para a fila
+        return !op.method || op.method === 'GET' ? new Promise(function () { }) : Promise.reject(new TypeError('sem sessao'));
+    }
+    var manda = function (passe) {
+        var h = new Headers(op.headers || {});
+        h.set('apikey', SUPABASE_KEY);
+        h.set('Authorization', 'Bearer ' + passe);
+        return fetchOriginal(url, Object.assign({}, op, { headers: h }));
+    };
+    var passe = s.ate - Date.now() > 60000 ? Promise.resolve(s.passe) : sessaoRenovar(s.passe);
+    return passe.then(function (p) {
+        return manda(p).then(function (r) {
+            if (r.status !== 401) { return r; }
+            return sessaoRenovar(p).then(manda).then(function (r2) {
+                if (r2.status === 401) { throw new TypeError('sessao recusada'); }
+                return r2;
+            });
+        });
+    });
+};
+
+function equipeChamar(corpo, comPasse) {
+    var f = comPasse ? window.fetch : fetchOriginal;
+    return f(SUPABASE_URL + '/functions/v1/compras-equipe', {
+        method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo)
+    }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (d) {
+            if (!r.ok) { var e = new Error(d.erro || 'O servidor não respondeu. Tente de novo.'); e.doServidor = true; throw e; }
+            return d;
+        });
+    });
+}
+function equipeErro(e) { return e && e.doServidor ? e.message : 'Sem conexão com o servidor. Confira a internet e tente de novo.'; }
+
 // ---- Fila de reenvio: guarda o que não foi salvo (sem internet OU servidor fora) e envia depois ----
 // Falha passageira = vale a pena tentar de novo. Erro 400/401/409 etc. não muda com repetição.
 function falhaPassageira(err) {
@@ -3101,7 +3231,6 @@ var maturacaoSelecionada = "";
 var appIniciado = false;
 
 // ---- Usuário atual: quem está usando o app neste aparelho (sem senha, só identificação) ----
-var nomesEquipe = ["Caique", "Vinicius", "Joelio", "Brito Junior"];
 
 function lerUsuarioAtualSeguro() {
     try { return localStorage.getItem('usuarioAtualABS') || null; } catch (erro) { return null; }
@@ -3113,86 +3242,234 @@ function salvarUsuarioAtualSeguro(nome) {
 
 var usuarioAtual = lerUsuarioAtualSeguro();
 
-// ---- Login por PIN ----
-// Atenção: isto evita acesso acidental (celular destravado, link repassado sem querer),
-// mas NÃO é segurança de verdade — quem entende de código consegue contornar.
+// ---- Entrada: nome + senha da própria pessoa (conferida no servidor) ----
 var loginNomeSelecionado = null;
-
-function hashPin(texto) {
-    var h = 5381;
-    for (var i = 0; i < texto.length; i++) { h = ((h * 33) ^ texto.charCodeAt(i)) >>> 0; }
-    return h.toString(36);
-}
-
-var pinsEquipe = {
-    "Caique": hashPin("2468"),
-    "Vinicius": hashPin("1357"),
-    "Joelio": hashPin("3690"),
-    "Brito Junior": hashPin("7412")
-};
+var loginOcupado = false;
+var equipeNomes = [{ nome: 'Caique', usuario: 'caique' }, { nome: 'Vinicius', usuario: 'vinicius' }, { nome: 'Joelio', usuario: 'joelio' }, { nome: 'Brito Junior', usuario: 'britojunior' }];
+try { var guardados = JSON.parse(localStorage.getItem('equipeNomesABS') || 'null'); if (guardados && guardados.length) { equipeNomes = guardados; } } catch (e) { }
 
 function estaLogado() {
-    try { return localStorage.getItem('logadoABS') === 'sim' && !!lerUsuarioAtualSeguro(); }
+    try { return !!sessaoLer() && localStorage.getItem('logadoABS') === 'sim' && !!lerUsuarioAtualSeguro(); }
     catch (erro) { return false; }
 }
 
-function montarTelaLogin() {
-    var cont = document.getElementById('loginNomesContainer');
-    cont.innerHTML = "";
-    loginNomeSelecionado = lerUsuarioAtualSeguro();
+function loginAviso(texto) {
+    ['loginErro', 'criarErro'].forEach(function (i) {
+        var el = document.getElementById(i);
+        el.style.display = texto ? 'block' : 'none';
+        el.innerText = texto || '';
+    });
+}
 
-    for (var i = 0; i < nomesEquipe.length; i++) {
-        var nome = nomesEquipe[i];
+function loginPintarNomes() {
+    var cont = document.getElementById('loginNomesContainer');
+    cont.innerHTML = '';
+    equipeNomes.forEach(function (p) {
         var btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'unit-btn' + (loginNomeSelecionado === nome ? ' active' : '');
-        btn.innerText = nome;
+        btn.className = 'unit-btn' + (loginNomeSelecionado === p.nome ? ' active' : '');
+        btn.setAttribute('aria-pressed', loginNomeSelecionado === p.nome ? 'true' : 'false');
+        btn.innerText = p.nome;
         btn.style.width = '100%';
-        btn.onclick = (function(n) {
-            return function() {
-                loginNomeSelecionado = n;
-                var botoes = document.querySelectorAll('#loginNomesContainer .unit-btn');
-                for (var b = 0; b < botoes.length; b++) { botoes[b].classList.remove('active'); }
-                this.classList.add('active');
-                document.getElementById('loginPinInput').focus();
-            };
-        })(nome);
+        btn.onclick = function () {
+            loginNomeSelecionado = p.nome;
+            loginAviso('');
+            loginPintarNomes();
+            var c = document.getElementById('loginPinInput');
+            c.value = '';
+            c.readOnly = false;
+            c.focus();
+        };
         cont.appendChild(btn);
-    }
+    });
+}
+
+function montarTelaLogin() {
+    loginNomeSelecionado = lerUsuarioAtualSeguro();
+    if (!equipeNomes.some(function (p) { return p.nome === loginNomeSelecionado; })) { loginNomeSelecionado = null; }
+    var campo = document.getElementById('loginPinInput');
+    campo.value = '';
+    campo.readOnly = true;          // impede o navegador de preencher com senha de outro app; libera ao tocar
+    loginAviso('');
+    loginPintarNomes();
+    if (estaLogado()) { return; }
+    equipeChamar({ acao: 'nomes' }).then(function (d) {
+        if (!d.nomes || !d.nomes.length) { return; }
+        equipeNomes = d.nomes;
+        try { localStorage.setItem('equipeNomesABS', JSON.stringify(equipeNomes)); } catch (e) { }
+        loginPintarNomes();
+    }).catch(function () { });
+}
+
+function loginVerSenha(b) {
+    var c = document.getElementById('loginPinInput'), ver = c.type === 'password';
+    c.type = ver ? 'text' : 'password';
+    b.innerText = ver ? 'Esconder' : 'Mostrar';
+}
+
+function loginLiberar(ocupado) {
+    loginOcupado = ocupado;
+    [['loginBotao', 'Entrar'], ['criarBotao', 'Salvar e entrar']].forEach(function (x) {
+        var b = document.getElementById(x[0]);
+        b.disabled = ocupado;
+        b.style.opacity = ocupado ? '0.6' : '1';
+        b.innerText = ocupado ? 'Aguarde...' : x[1];
+    });
 }
 
 function tentarLogin() {
-    var erro = document.getElementById('loginErro');
-    var campoPin = document.getElementById('loginPinInput');
+    if (loginOcupado) { return; }
+    var senha = document.getElementById('loginPinInput').value;
+    var pessoa = equipeNomes.filter(function (p) { return p.nome === loginNomeSelecionado; })[0];
+    if (!pessoa) { loginAviso('Escolha seu nome primeiro.'); return; }
+    if (!senha) { loginAviso('Digite sua senha.'); return; }
+    loginLiberar(true); loginAviso('');
+    loginEntrar(pessoa, senha);
+}
 
-    if (!loginNomeSelecionado) {
-        erro.style.display = 'block';
-        erro.innerText = 'Escolha seu nome primeiro.';
-        return;
+// ---- Link pessoal: #acesso=CODIGO&nome=Fulano abre direto a tela de criar a senha ----
+var acessoLink = null;
+function acessoLer() {
+    var m = location.hash.match(/^#acesso=([A-Za-z0-9-]{8,12})&nome=([^&]+)$/);
+    if (m) {
+        try { acessoLink = { codigo: m[1], nome: decodeURIComponent(m[2]).slice(0, 60) }; } catch (e) { return false; }
+        try { sessionStorage.setItem('acessoABS', JSON.stringify(acessoLink)); history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
+    } else if (!acessoLink) {
+        try { acessoLink = JSON.parse(sessionStorage.getItem('acessoABS') || 'null'); } catch (e) { }
     }
+    return !!acessoLink;
+}
+function acessoEsquecer() { acessoLink = null; try { sessionStorage.removeItem('acessoABS'); } catch (e) { } }
 
-    var pinDigitado = campoPin.value.trim();
-    if (!pinDigitado) {
-        erro.style.display = 'block';
-        erro.innerText = 'Digite sua senha.';
-        return;
-    }
+function criarMostrar() {
+    document.getElementById('criarOla').innerText = 'Olá, ' + acessoLink.nome + '!';
+    document.getElementById('criarSenha').value = '';
+    loginLiberar(false); loginAviso(''); criarContar();
+    trocarTela('criar-screen');
+}
+function criarContar() {
+    var f = 8 - document.getElementById('criarSenha').value.length, d = document.getElementById('criarDica');
+    d.innerText = f === 8 ? 'Use 8 letras ou números, ou mais.' : f > 0 ? (f === 1 ? 'Falta 1.' : 'Faltam ' + f + '.') : 'Tamanho certo. Anote para não esquecer.';
+    d.style.color = f > 0 ? 'var(--text-dim)' : '#7FD6A6';
+}
+function criarDesistir() { acessoEsquecer(); if (estaLogado()) { dashboardMostrar(); } else { montarTelaLogin(); trocarTela('login-screen'); } }
 
-    if (pinsEquipe[loginNomeSelecionado] !== hashPin(pinDigitado)) {
-        erro.style.display = 'block';
-        erro.innerText = 'Senha incorreta.';
-        campoPin.value = '';
-        return;
-    }
+function criarSalvar() {
+    if (loginOcupado || !acessoLink) { return; }
+    var senha = document.getElementById('criarSenha').value, nome = acessoLink.nome;
+    if (senha.length < 8) { loginAviso('A senha precisa de 8 letras ou números, ou mais.'); return; }
+    loginLiberar(true); loginAviso('');
+    equipeChamar({ acao: 'definir', nome: nome, codigo: acessoLink.codigo, senha: senha }).then(function (d) {
+        acessoEsquecer();
+        salvarUsuarioAtualSeguro(nome);
+        return loginEntrar({ nome: nome, usuario: d.usuario }, senha);
+    }).catch(function (e) {
+        loginLiberar(false);
+        loginAviso(e && e.doServidor && /código/i.test(e.message) ? 'Este link já foi usado ou venceu. Peça um novo ao gerente.' : equipeErro(e));
+    });
+}
 
-    erro.style.display = 'none';
-    campoPin.value = '';
-    usuarioAtual = loginNomeSelecionado;
-    salvarUsuarioAtualSeguro(usuarioAtual);
-    try { localStorage.setItem('logadoABS', 'sim'); } catch (e) { }
+function loginEntrar(pessoa, senha) {
+    var falha = function (texto) {
+        sessaoApagar();
+        loginLiberar(false);
+        if (document.getElementById('criar-screen').classList.contains('active')) {   // a senha já ficou salva, só a entrada falhou
+            try { localStorage.removeItem('logadoABS'); } catch (e) { }
+            montarTelaLogin();
+            trocarTela('login-screen');
+            loginAviso('Sua senha foi salva. Toque no seu nome, digite a senha e entre.');
+            return;
+        }
+        document.getElementById('loginPinInput').value = '';
+        loginAviso(texto);
+    };
+    return sessaoPedir('password', { email: pessoa.usuario + '@compras.invalid', password: senha }).then(function (r) {
+        if (r.status === 429) { falha('Muitas tentativas. Espere um minuto e tente de novo.'); return; }
+        if (r.status >= 500) { falha('O servidor não respondeu. Tente de novo.'); return; }
+        if (!r.ok) { falha('Senha incorreta. Se ainda não criou a sua, peça o link ao gerente.'); return; }
+        return r.json().then(function (d) {
+            sessaoGuardar(d);
+            return window.fetch(SUPABASE_URL + '/rest/v1/compras_equipe?select=nome,papel,ativo&user_id=eq.' + d.user.id).then(function (x) {
+                if (!x.ok) { throw new Error('equipe'); }
+                return x.json();
+            }).then(function (l) {
+                if (!l[0] || !l[0].ativo) { falha('Seu acesso está bloqueado. Fale com o gerente.'); return; }
+                usuarioAtual = l[0].nome;
+                salvarUsuarioAtualSeguro(usuarioAtual);
+                localStorage.setItem('papelABS', l[0].papel);
+                localStorage.setItem('logadoABS', 'sim');
+                location.reload();      // recomeça já com os dados liberados para esta pessoa
+            });
+        });
+    }).catch(function () { falha('Sem conexão com o servidor. Confira a internet e tente de novo.'); });
+}
 
-    atualizarAvatarUsuario();
-    dashboardMostrar();
+// ---- Equipe: só o gerente vê (e o servidor confere de novo) ----
+function equipeEhGerente() { try { return localStorage.getItem('papelABS') === 'gerente'; } catch (e) { return false; } }
+
+function equipeAbrir() {
+    trocarTela('equipe-screen');
+    document.getElementById('equipeCodigo').style.display = 'none';
+    equipeListar();
+}
+function equipeMsg(t) { var m = document.getElementById('equipeMsg'); m.style.display = t ? 'block' : 'none'; m.innerText = t || ''; }
+
+function equipeListar() {
+    var cx = document.getElementById('equipeLista');
+    if (!cx.children.length) { cx.innerText = 'Carregando...'; }
+    equipeChamar({ acao: 'listar' }, true).then(function (d) {
+        cx.innerHTML = '';
+        d.equipe.forEach(function (p) {
+            var c = document.createElement('div');
+            c.style.cssText = 'background:var(--surface);border-radius:16px;padding:14px 16px;margin-bottom:10px;';
+            var n = document.createElement('div');
+            n.style.cssText = "font-family:'Inter',sans-serif;font-size:15px;font-weight:700;color:var(--text);";
+            n.innerText = p.nome + (p.papel === 'gerente' ? ' (gerente)' : '');
+            var e = document.createElement('div');
+            e.style.cssText = "font-family:'Inter',sans-serif;font-size:13px;color:var(--text-dim);margin:3px 0 10px;";
+            e.innerText = !p.ativo ? 'Acesso bloqueado' : p.codigo ? 'Link criado, falta a pessoa abrir' : p.entrou ? 'Senha criada' : 'Ainda não criou a senha';
+            c.appendChild(n); c.appendChild(e);
+            var l = document.createElement('div');
+            l.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
+            var bt = function (t, f) {
+                var b = document.createElement('button');
+                b.type = 'button'; b.className = 'unit-btn'; b.innerText = t; b.style.flex = '1 1 130px';
+                b.onclick = function () { b.disabled = true; equipeMsg(''); f().catch(function (x) { equipeMsg(equipeErro(x)); }).then(function () { b.disabled = false; }); };
+                l.appendChild(b);
+            };
+            if (p.ativo) {
+                bt(p.entrou ? 'Link para nova senha' : 'Criar link de acesso', function () {
+                    return equipeChamar({ acao: 'codigo', id: p.id }, true).then(function (x) { equipeMostrarCodigo(x); equipeListar(); });
+                });
+            }
+            if (!p.eu) {
+                bt(p.ativo ? 'Bloquear acesso' : 'Liberar acesso', function () {
+                    if (p.ativo && !confirm('Bloquear o acesso de ' + p.nome + '?')) { return Promise.resolve(); }
+                    return equipeChamar({ acao: 'ativar', id: p.id, ativo: !p.ativo }, true).then(function () { document.getElementById('equipeCodigo').style.display = 'none'; equipeListar(); });
+                });
+            }
+            c.appendChild(l); cx.appendChild(c);
+        });
+    }).catch(function (e) { if (!cx.children.length) { cx.innerText = ''; } equipeMsg(equipeErro(e)); });
+}
+
+function equipeMostrarCodigo(x) {
+    var link = location.origin + location.pathname + '#acesso=' + x.codigo + '&nome=' + encodeURIComponent(x.nome);
+    document.getElementById('equipeCodigo').style.display = 'block';
+    document.getElementById('equipeCodigoNome').innerText = 'Link de ' + x.nome + ' pronto';
+    document.getElementById('equipeZap').href = 'https://wa.me/?text=' + encodeURIComponent('Oi, ' + x.nome + '! Abra este link e escolha a sua senha do app de compras. Ele é só seu, funciona uma vez e vale por 48 horas:\n' + link);
+    document.getElementById('equipeCopiar').onclick = function () {
+        var b = this, ok = function () { b.innerText = 'Copiado'; setTimeout(function () { b.innerText = 'Copiar o link'; }, 2500); };
+        if (navigator.clipboard) { navigator.clipboard.writeText(link).then(ok, function () { prompt('Copie o link:', link); }); } else { prompt('Copie o link:', link); }
+    };
+    document.getElementById('equipeCodigo').scrollIntoView({ block: 'center' });
+}
+
+function equipeIncluir() {
+    var i = document.getElementById('equipeNovo'), n = i.value.trim();
+    equipeMsg('');
+    if (n.length < 2) { equipeMsg('Escreva o nome da pessoa.'); return; }
+    equipeChamar({ acao: 'incluir', nome: n }, true).then(function () { i.value = ''; equipeListar(); }).catch(function (e) { equipeMsg(equipeErro(e)); });
 }
 
 // Tela de entrada com o resumo do dia e o botão grande — fica entre o login e a tela principal de hoje
@@ -3405,12 +3682,13 @@ function dashboardMontarPainel() {
 }
 
 function fazerLogout() {
-    try { localStorage.removeItem('logadoABS'); } catch (e) { }
-    loginNomeSelecionado = null;
-    montarTelaLogin();
-    document.getElementById('loginPinInput').value = '';
-    document.getElementById('loginErro').style.display = 'none';
-    trocarTela('login-screen');
+    var n = lerFilaReenvioSegura().length, s = sessaoLer();
+    if (n && !confirm('Ainda há ' + n + ' lançamento(s) guardado(s) neste aparelho, sem enviar. Eles só saem quando alguém entrar de novo. Sair mesmo assim?')) { return; }
+    var fim = function () { sessaoApagar(); try { localStorage.removeItem('logadoABS'); localStorage.removeItem('papelABS'); } catch (e) { } location.reload(); };
+    if (!s) { fim(); return; }
+    var t = setTimeout(fim, 2500);
+    fetchOriginal(SUPABASE_URL + '/auth/v1/logout?scope=local', { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + s.passe } })
+        .catch(function () { }).then(function () { clearTimeout(t); fim(); });
 }
 
 function iniciaisDoNome(nome) {
@@ -3427,15 +3705,10 @@ function atualizarAvatarUsuario() {
 
 function abrirSeletorUsuario() {
     document.getElementById('usuarioNomeAtual').innerText = usuarioAtual || 'Ninguém identificado';
+    document.getElementById('btnEquipe').style.display = equipeEhGerente() ? 'block' : 'none';
     trocarTela('usuario-screen');
 }
 
-function selecionarUsuario(nome) {
-    usuarioAtual = nome;
-    salvarUsuarioAtualSeguro(nome);
-    atualizarAvatarUsuario();
-    trocarTela('main-screen');
-}
 
 // ---- Favoritos: itens marcados com estrela pra aparecer no topo de cada setor ----
 function lerFavoritosSeguro() {
@@ -10257,7 +10530,9 @@ function iniciar() {
 
     // Se ninguém entrou ainda neste aparelho, pede o login antes de liberar o app
     montarTelaLogin();
-    if (estaLogado()) {
+    if (acessoLer()) {
+        criarMostrar();
+    } else if (estaLogado()) {
         dashboardMostrar();
     } else {
         trocarTela('login-screen');
@@ -13878,6 +14153,7 @@ document.addEventListener('click', function(evento) {
 }, true);
 
 document.addEventListener('DOMContentLoaded', iniciar);
+window.addEventListener('hashchange', function () { if (/^#acesso=/.test(location.hash) && acessoLer()) { criarMostrar(); } });
 
 setInterval(function() {
     var telaArea = document.getElementById('manutencao-area-screen');
